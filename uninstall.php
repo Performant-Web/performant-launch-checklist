@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall. Nothing is stored yet; each component that stores data adds its cleanup here (SPEC §14).
+ * Uninstall: removes what the plugin stored (SPEC §14). The list lives in Lifecycle::OPTIONS.
  *
  * @package Performant\LaunchChecklist
  */
@@ -10,3 +10,8 @@
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
+
+// The plugin is not booted here, so the autoloader is not registered: load the one class directly.
+require_once __DIR__ . '/src/Lifecycle.php';
+
+Performant\LaunchChecklist\Lifecycle::uninstall();
