@@ -69,9 +69,11 @@ class NoExtrasTest extends WP_UnitTestCase {
 		preg_match_all( '/href="([^"]+)"/', $html, $m );
 		$this->assertNotEmpty( $m[1] );
 		foreach ( $m[1] as $href ) {
-			$host = wp_parse_url( html_entity_decode( $href ), PHP_URL_HOST );
+			$url     = html_entity_decode( $href );
+			$host    = wp_parse_url( $url, PHP_URL_HOST );
+			$support = 'https://wordpress.org/support/plugin/performant-launch-checklist/' === $url;
 			$this->assertTrue(
-				null === $host || wp_parse_url( home_url(), PHP_URL_HOST ) === $host || 'performantweb.com' === $host,
+				null === $host || wp_parse_url( home_url(), PHP_URL_HOST ) === $host || 'performantweb.com' === $host || $support,
 				"Off-site link: $href"
 			);
 		}

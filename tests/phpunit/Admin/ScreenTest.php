@@ -58,4 +58,12 @@ class ScreenTest extends WP_UnitTestCase {
 		$html = $this->render( new Environment( 'staging' ) );
 		$this->assertStringContainsString( 'WordPress reports this site as: staging.', $html );
 	}
+
+	public function test_prints_one_readonly_textarea_and_the_support_link() {
+		$html = $this->render( new Environment( 'production' ) );
+
+		$this->assertSame( 1, substr_count( $html, '<textarea' ) );
+		$this->assertMatchesRegularExpression( '/<textarea[^>]* readonly[^>]*>Plugin: Performant Launch Checklist/', $html );
+		$this->assertStringContainsString( 'href="https://wordpress.org/support/plugin/performant-launch-checklist/"', $html );
+	}
 }

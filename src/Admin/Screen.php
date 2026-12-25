@@ -7,6 +7,7 @@
 
 namespace Performant\LaunchChecklist\Admin;
 
+use Performant\LaunchChecklist\Diagnostics;
 use Performant\LaunchChecklist\Environment;
 use Performant\LaunchChecklist\Ignored;
 use Performant\LaunchChecklist\Registry;
@@ -19,6 +20,8 @@ use Performant\LaunchChecklist\Summary;
 final class Screen {
 
 	public const SLUG = 'performant-launch-checklist';
+
+	private const SUPPORT_URL = 'https://wordpress.org/support/plugin/performant-launch-checklist/';
 
 	/**
 	 * Hook the menu. Called on admin_menu only, so nothing runs on the front end.
@@ -78,7 +81,22 @@ final class Screen {
 		foreach ( $summary->sorted( $results ) as $id => $result ) {
 			$this->print_row( $id, $labels[ $id ] ?? $id, $result );
 		}
-		echo '</tbody></table></div>';
+		echo '</tbody></table>';
+		$this->print_diagnostics( $env, $results );
+		echo '</div>';
+	}
+
+	/**
+	 * The Copy diagnostics block and the support link. A textarea to select all: no script.
+	 *
+	 * @param Environment           $env     The environment.
+	 * @param array<string, Result> $results Results by id, in Registry order.
+	 */
+	private function print_diagnostics( Environment $env, array $results ): void {
+		echo '<h2>' . esc_html__( 'Copy diagnostics', 'performant-launch-checklist' ) . '</h2>';
+		echo '<p><label for="perflaunch-diagnostics">' . esc_html__( 'Paste this into a support request so we can see your setup. It holds no email address and no full web address.', 'performant-launch-checklist' ) . '</label></p>';
+		echo '<p><textarea id="perflaunch-diagnostics" readonly class="large-text code" rows="14">' . esc_textarea( ( new Diagnostics() )->build( $env, $results ) ) . '</textarea></p>';
+		echo '<p><a href="' . esc_url( self::SUPPORT_URL ) . '" target="_blank" rel="noopener">' . esc_html__( 'Ask on the support forum', 'performant-launch-checklist' ) . '</a></p>';
 	}
 
 	/**
