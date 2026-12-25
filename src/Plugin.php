@@ -36,6 +36,11 @@ final class Plugin {
 			}
 		);
 
+		// Only under WP-CLI, so nothing loads on a page request (SPEC §6.4).
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'performant-launch', Cli::class );
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
