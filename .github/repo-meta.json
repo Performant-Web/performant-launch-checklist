@@ -1,0 +1,11 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "One screen of ten automatic checks before a site goes live: search engines, tagline, site icon, sample content, admin email and more. Pass or fix.",
+	"homepage": "https://performantweb.com/plugins/launch-checklist",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"launch-checklist",
+		"site-health"
+	]
+}
