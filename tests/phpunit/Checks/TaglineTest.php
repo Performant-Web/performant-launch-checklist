@@ -51,6 +51,17 @@ class TaglineTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Core's populate_options() no longer sets the default tagline, so a fresh install passes.
+	 *
+	 * The English default stays in the check only for sites installed before that change.
+	 */
+	public function test_fresh_install_tagline_is_core_default_and_passes(): void {
+		$schema = (string) file_get_contents( ABSPATH . 'wp-admin/includes/schema.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertMatchesRegularExpression( "/'blogdescription'\s*=>\s*'',/", $schema );
+		$this->assertSame( Result::PASS, $this->run_with( '' )->state() );
+	}
+
+	/**
 	 * Empty passes.
 	 */
 	public function test_empty_passes(): void {
