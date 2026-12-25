@@ -64,6 +64,7 @@ final class Screen {
 	 */
 	public function print_page( Environment $env, array $results ): void {
 		$summary = new Summary();
+		$ignored = ( new Ignored() )->all();
 		$labels  = array();
 		foreach ( ( new Registry() )->checks() as $check ) {
 			$labels[ $check->id() ] = $check->label();
@@ -75,6 +76,7 @@ final class Screen {
 			echo '<p>' . esc_html( $summary->note( $results ) ) . '</p>';
 		}
 		echo '<p>' . esc_html( $this->environment_line( $env ) ) . '</p>';
+		$this->print_message();
 
 		echo '<table class="widefat striped"><thead><tr>';
 		foreach ( array( __( 'Check', 'performant-launch-checklist' ), __( 'State', 'performant-launch-checklist' ), __( 'What we found', 'performant-launch-checklist' ), __( 'Next step', 'performant-launch-checklist' ) ) as $heading ) {
@@ -82,7 +84,7 @@ final class Screen {
 		}
 		echo '</tr></thead><tbody>';
 		foreach ( $summary->sorted( $results ) as $id => $result ) {
-			$this->print_row( $id, $labels[ $id ] ?? $id, $result );
+			$this->print_row( $id, $labels[ $id ] ?? $id, $result, in_array( $id, $ignored, true ) );
 		}
 		echo '</tbody></table>';
 		$this->print_keep_data();
@@ -136,9 +138,10 @@ final class Screen {
 	 *
 	 * @param string $id     Check id.
 	 * @param string $label  Check name.
-	 * @param Result $result The result.
+	 * @param Result $result  The result.
+	 * @param bool   $ignored Whether the id is on the ignore list.
 	 */
-	private function print_row( string $id, string $label, Result $result ): void {
+	private function print_row( string $id, string $label, Result $result, bool $ignored ): void {
 		$learn = '' !== $result->learn_more() ? $result->learn_more() : Result::guide_url( $id );
 
 		echo '<tr><td>' . esc_html( $label ) . '</td>';
@@ -148,7 +151,47 @@ final class Screen {
 			echo '<a href="' . esc_url( $result->link() ) . '">' . esc_html( $result->link_label() ) . '</a> ';
 		}
 		echo '<a href="' . esc_url( $learn ) . '" target="_blank" rel="noopener">' . esc_html__( 'Learn more', 'performant-launch-checklist' ) . '</a>';
+		$this->print_ignore_button( $id, $result->state(), $ignored );
 		echo '</td></tr>';
+	}
+
+	/**
+	 * "Ignore this one" on a fix, expected or "Could not check" row; "Stop ignoring" on an ignored
+	 * one. A passing or not-checked row has nothing to ignore. A plain form post: no script.
+	 *
+	 * @param string $id      Check id.
+	 * @param string $state   The row's state.
+	 * @param bool   $ignored Whether the id is on the ignore list. The Registry leaves a "Could not
+	 *                        check" row as it is even when ignored, so it still needs "Stop ignoring".
+	 */
+	private function print_ignore_button( string $id, string $state, bool $ignored ): void {
+		if ( Result::IGNORED === $state || ( $ignored && Result::ERROR === $state ) ) {
+			$action = IgnoreAction::UNIGNORE;
+			$label  = __( 'Stop ignoring', 'performant-launch-checklist' );
+		} elseif ( in_array( $state, array( Result::FIX, Result::EXPECTED, Result::ERROR ), true ) ) {
+			$action = IgnoreAction::IGNORE;
+			$label  = __( 'Ignore this one', 'performant-launch-checklist' );
+		} else {
+			return;
+		}
+
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="' . esc_attr( $action ) . '">';
+		echo '<input type="hidden" name="check" value="' . esc_attr( $id ) . '">';
+		wp_nonce_field( IgnoreAction::nonce_action( $action, $id ), '_wpnonce', false );
+		submit_button( $label, 'secondary small', 'submit', false, array( 'id' => 'perflaunch-' . $action . '-' . $id ) );
+		echo '</form>';
+	}
+
+	/**
+	 * One line after a post that was refused because the check id is unknown.
+	 */
+	private function print_message(): void {
+		// Read only, to choose a line of text; nothing is stored.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET[ IgnoreAction::MESSAGE ] ) && 'unknown' === sanitize_key( wp_unslash( $_GET[ IgnoreAction::MESSAGE ] ) ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'That check is not one we know, so nothing was changed.', 'performant-launch-checklist' ) . '</p></div>';
+		}
 	}
 
 	/**

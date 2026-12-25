@@ -17,4 +17,5 @@ Performant Launch Checklist is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* "Ignore this one" on a check to fix, expected or could not check, and "Stop ignoring" to bring it back. Kept per site; administrators only.
 * "Keep the ignore list when this plugin is deleted" checkbox on Tools → Launch Checklist. Unticked by default, so deleting the plugin removes everything; on multisite each site decides for itself.
