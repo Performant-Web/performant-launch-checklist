@@ -86,6 +86,19 @@ class DefaultCategoryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The default category of a fresh install has the slug the check computes from core's own string.
+	 *
+	 * Core's wp_install_defaults() builds the slug with sanitize_title( _x( 'Uncategorized', 'Default category slug' ) );
+	 * this pins the check to that call, so a change in core shows up here, not as a missed or false warning.
+	 */
+	public function test_fresh_install_default_slug_matches_the_check(): void {
+		$term = get_term( (int) get_option( 'default_category' ), 'category' );
+		$this->assertInstanceOf( \WP_Term::class, $term );
+		// phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NoEmptyStrings -- core's own string, core's domain.
+		$this->assertSame( sanitize_title( _x( 'Uncategorized', 'Default category slug' ) ), $term->slug );
+	}
+
+	/**
 	 * A translated slug is still recognised.
 	 */
 	public function test_translated_slug_is_fix(): void {
