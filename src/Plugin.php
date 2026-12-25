@@ -28,6 +28,14 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		// The screen only: nothing on the front end (SPEC §6.4).
+		add_action(
+			'admin_menu',
+			static function (): void {
+				( new Admin\Screen() )->register();
+			}
+		);
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
