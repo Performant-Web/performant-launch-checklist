@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { testsCli, wpCli } from '../utils/debug-log';
+import { testsCli, wpCli } from './utils/debug-log';
 
 // Org pain suite, admin-visual (QUALITY §2 visual layer, SPEC §12 "right-to-left"): screenshots of
 // Tools → Launch Checklist in left-to-right and right-to-left. The right-to-left page is made by a
