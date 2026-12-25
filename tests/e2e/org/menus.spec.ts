@@ -8,7 +8,7 @@ const PLUGIN = 'performant-launch-checklist/performant-launch-checklist';
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [ { key: 'tools.php → tools.php?page=performant-launch-checklist', label: 'Launch Checklist' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );
