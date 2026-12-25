@@ -91,6 +91,26 @@ class SampleContentTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Edited, then restored to its first revision, passes: the modified time moved on (SPEC §12).
+	 */
+	public function test_edited_then_restored_passes(): void {
+		$id = $this->sample( 'post', 'hello-world' );
+		wp_update_post(
+			array(
+				'ID'           => $id,
+				'post_content' => 'Changed by the owner.',
+			)
+		);
+		$revisions = wp_get_post_revisions( $id );
+		$this->assertNotEmpty( $revisions, 'The edit should leave a revision to restore.' );
+		wp_restore_post_revision( reset( $revisions )->ID );
+
+		$post = get_post( $id );
+		$this->assertNotSame( $post->post_date_gmt, $post->post_modified_gmt, 'The restore should move the modified time.' );
+		$this->assertSame( Result::PASS, $this->run_check()->state() );
+	}
+
+	/**
 	 * Trashed passes.
 	 */
 	public function test_trashed_passes(): void {
