@@ -1,6 +1,8 @@
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect, type RequestUtils } from '@wordpress/e2e-test-utils-playwright';
+import type { Browser, Page } from '@playwright/test';
 import { securityProbe } from '../utils/debug-log';
-import { setPluginStatus } from '../utils/main-flow';
+import { setPluginStatus, OUR_SCREEN } from '../utils/main-flow';
+import { submitLoginForm } from '../utils/login';
 
 // Org pain suite, security (QUALITY §3, SPEC §13): every entry point of ours refuses anonymous users,
 // subscribers and requests without a valid nonce, and nothing changes. An empty plugin has none. The
@@ -10,7 +12,9 @@ import { setPluginStatus } from '../utils/main-flow';
 // own nonce for an action (`nonce_for`).
 const REST: string[] = [];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [];
+const ADMIN_POST: string[] = [ 'admin_post_perflaunch_keep_data' ];
+
+const KEEP_DATA = 'perflaunch_keep_data';
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
 
@@ -29,5 +33,73 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( REST );
 		expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( AJAX );
 		expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( ADMIN_POST );
+	} );
+} );
+
+/** Post the keep-data form, ticked, with this nonce (or none). */
+async function postKeepData( page: Page, nonce: string | null ) {
+	const form: Record< string, string > = { action: KEEP_DATA, [ KEEP_DATA ]: '1' };
+	if ( nonce !== null ) {
+		form._wpnonce = nonce;
+	}
+	return page.request.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0 } );
+}
+
+/** Whether the administrator's screen shows the box ticked. */
+async function keepDataTicked( page: Page ): Promise< boolean > {
+	await page.goto( OUR_SCREEN ?? '' );
+	return page.locator( `input[name="${ KEEP_DATA }"]` ).isChecked();
+}
+
+async function subscriberPage( browser: Browser, requestUtils: RequestUtils ) {
+	const login = `subscriber${ Date.now() }`;
+	const password = 'Subscriber-pass-1!';
+	await requestUtils.rest( {
+		method: 'POST',
+		path: '/wp/v2/users',
+		data: { username: login, email: `${ login }@example.test`, password, roles: [ 'subscriber' ] },
+	} );
+	const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+	const page = await context.newPage();
+	await submitLoginForm( page, login, password );
+	return page;
+}
+
+test.describe( 'Org pain suite: admin-post.php?action=perflaunch_keep_data', () => {
+	test.beforeAll( async ( { requestUtils } ) => {
+		await setPluginStatus( requestUtils, 'active' );
+		securityProbe( 'on' );
+	} );
+
+	test.afterAll( () => securityProbe( 'off' ) );
+
+	test( 'refuses anonymous users, subscribers, and a missing or wrong nonce, and stores nothing', async ( {
+		page,
+		browser,
+		requestUtils,
+	} ) => {
+		expect( await keepDataTicked( page ), 'unticked before' ).toBe( false );
+
+		const anonymous = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const anonymousResponse = await anonymous.request.post( '/wp-admin/admin-post.php', {
+			form: { action: KEEP_DATA, [ KEEP_DATA ]: '1' },
+			maxRedirects: 0,
+		} );
+		expect( anonymousResponse.status(), 'anonymous' ).toBeGreaterThanOrEqual( 400 );
+		await anonymous.close();
+
+		const subscriber = await subscriberPage( browser, requestUtils );
+		const probe = await subscriber.request.get(
+			`/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=${ KEEP_DATA }`
+		);
+		const { nonce } = ( await probe.json() ) as Probe;
+		expect( nonce, 'the subscriber has a nonce of their own' ).not.toBe( '' );
+		expect( ( await postKeepData( subscriber, nonce ) ).status(), 'subscriber with their own nonce' ).toBe( 403 );
+		await subscriber.context().close();
+
+		expect( ( await postKeepData( page, null ) ).status(), 'administrator, missing nonce' ).toBe( 403 );
+		expect( ( await postKeepData( page, 'wrong-nonce' ) ).status(), 'administrator, wrong nonce' ).toBe( 403 );
+
+		expect( await keepDataTicked( page ), 'still unticked after' ).toBe( false );
 	} );
 } );

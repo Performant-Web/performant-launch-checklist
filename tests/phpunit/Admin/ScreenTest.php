@@ -49,6 +49,22 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '&lt;b&gt;x&lt;/b&gt;@example.com', $html );
 	}
 
+	public function test_keep_data_box_is_unticked_by_default_and_posts_with_a_nonce() {
+		$html = $this->render( new Environment( 'production' ) );
+
+		$this->assertStringContainsString( 'Keep the ignore list when this plugin is deleted', $html );
+		$this->assertStringContainsString( 'name="action" value="perflaunch_keep_data"', $html );
+		$this->assertStringContainsString( 'name="_wpnonce"', $html );
+		$this->assertStringNotContainsString( "checked='checked'", $html );
+	}
+
+	public function test_keep_data_box_is_ticked_when_chosen() {
+		update_option( 'perflaunch_keep_data', '1', false );
+		$html = $this->render( new Environment( 'production' ) );
+
+		$this->assertStringContainsString( 'name="perflaunch_keep_data" value="1" checked=\'checked\'', $html );
+	}
+
 	public function test_unset_environment_counts_as_production() {
 		$html = $this->render( new Environment( 'production', false, true, false ) );
 		$this->assertStringContainsString( 'this counts as production', $html );

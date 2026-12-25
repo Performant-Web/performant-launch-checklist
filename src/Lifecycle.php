@@ -15,9 +15,15 @@ namespace Performant\LaunchChecklist;
 final class Lifecycle {
 
 	/**
-	 * Every option the plugin writes. Not autoloaded; the first "Ignore this one" creates the ignore list.
+	 * Every option the plugin writes. Not autoloaded; the first "Ignore this one" creates the ignore
+	 * list, and ticking "keep data" creates KEEP_DATA.
 	 */
-	private const OPTIONS = array( 'perflaunch_ignored' );
+	private const OPTIONS = array( 'perflaunch_ignored', self::KEEP_DATA );
+
+	/**
+	 * '1' when this site chose to keep its data on uninstall (Admin\KeepDataAction writes it).
+	 */
+	private const KEEP_DATA = 'perflaunch_keep_data';
 
 	/**
 	 * Activation changes nothing and shows nothing: no option, notice, redirect or transient (SPEC §6.3).
@@ -35,15 +41,10 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Removes what the plugin stored. Multisite keeps its ignore list per site, so every site is visited.
-	 *
-	 * @param bool $keep_data When true, nothing is removed ("keep data" in SPEC §14).
+	 * Removes what the plugin stored, on each site that did not choose to keep it. Multisite keeps
+	 * its ignore list and its choice per site, so every site is visited and asked.
 	 */
-	public static function uninstall( bool $keep_data = false ): void {
-		if ( $keep_data ) {
-			return;
-		}
-
+	public static function uninstall(): void {
 		if ( ! is_multisite() ) {
 			self::delete_options();
 			return;
@@ -63,9 +64,13 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Deletes every option in OPTIONS on the current site.
+	 * Deletes every option in OPTIONS on the current site, unless the site ticked "keep data":
+	 * then the ignore list and the choice both stay.
 	 */
 	private static function delete_options(): void {
+		if ( '1' === get_option( self::KEEP_DATA ) ) {
+			return;
+		}
 		foreach ( self::OPTIONS as $option ) {
 			delete_option( $option );
 		}
