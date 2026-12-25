@@ -44,6 +44,20 @@ final class Plugin {
 			}
 		);
 
+		// "Ignore this one" and "Stop ignoring": admin-post.php only, logged in (SPEC §8 flow 3).
+		add_action(
+			'admin_post_perflaunch_ignore',
+			static function (): void {
+				( new Admin\IgnoreAction() )->ignore();
+			}
+		);
+		add_action(
+			'admin_post_perflaunch_unignore',
+			static function (): void {
+				( new Admin\IgnoreAction() )->unignore();
+			}
+		);
+
 		// Only under WP-CLI, so nothing loads on a page request (SPEC §6.4).
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'performant-launch', Cli::class );
