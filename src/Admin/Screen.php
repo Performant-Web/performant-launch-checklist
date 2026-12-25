@@ -47,6 +47,9 @@ final class Screen {
 			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'performant-launch-checklist' ), 403 );
 		}
 
+		// Both options are not autoloaded: one query reads them together (SPEC §10 screen budget).
+		wp_prime_option_caches( array( 'perflaunch_ignored', KeepDataAction::OPTION ) );
+
 		$env     = Environment::from_wordpress();
 		$results = ( new Registry() )->run( $env, new Ignored() );
 
@@ -82,8 +85,23 @@ final class Screen {
 			$this->print_row( $id, $labels[ $id ] ?? $id, $result );
 		}
 		echo '</tbody></table>';
+		$this->print_keep_data();
 		$this->print_diagnostics( $env, $results );
 		echo '</div>';
+	}
+
+	/**
+	 * The "keep data" checkbox: a plain form post to admin-post.php, so it works without script.
+	 * Unticked by default, so deleting the plugin removes everything (SPEC §14).
+	 */
+	private function print_keep_data(): void {
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="' . esc_attr( KeepDataAction::ACTION ) . '">';
+		wp_nonce_field( KeepDataAction::ACTION );
+		echo '<p><label><input type="checkbox" name="' . esc_attr( KeepDataAction::OPTION ) . '" value="1"' . checked( '1', get_option( KeepDataAction::OPTION ), false ) . '> ';
+		echo esc_html__( 'Keep the ignore list when this plugin is deleted', 'performant-launch-checklist' ) . '</label> ';
+		submit_button( __( 'Save', 'performant-launch-checklist' ), 'secondary', 'submit', false );
+		echo '</p></form>';
 	}
 
 	/**

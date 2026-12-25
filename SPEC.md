@@ -140,7 +140,7 @@ All free (v0.1). Ten checks, one screen.
    - [ ] Given a check throws an error, then its row reads "Could not check" with the cause, and the other nine still show.
 
 ## 9. Design
-- **Components** (CORE C8 and `Lifecycle` excluded): `Registry` (the list of ten, in order), `Result` (one check's answer: state, cause, link), `Environment` (reads `wp_get_environment_type()` and says which checks it changes), `Ignored` (the stored list), `Summary` (the top line from the results), `Checks\Noindex`, `Checks\Https`, `Checks\Tagline`, `Checks\SiteIcon`, `Checks\SampleContent`, `Checks\AdminEmail`, `Checks\Permalinks`, `Checks\DefaultCategory`, `Checks\DebugDisplay`, `Checks\Maintenance` (each one function and one test), `Admin\Screen`, `Admin\IgnoreAction`, `Cli`.
+- **Components** (CORE C8 and `Lifecycle` excluded): `Registry` (the list of ten, in order), `Result` (one check's answer: state, cause, link), `Environment` (reads `wp_get_environment_type()` and says which checks it changes), `Ignored` (the stored list), `Summary` (the top line from the results), `Checks\Noindex`, `Checks\Https`, `Checks\Tagline`, `Checks\SiteIcon`, `Checks\SampleContent`, `Checks\AdminEmail`, `Checks\Permalinks`, `Checks\DefaultCategory`, `Checks\DebugDisplay`, `Checks\Maintenance` (each one function and one test), `Admin\Screen`, `Admin\IgnoreAction`, `Admin\KeepDataAction` (the "keep data" checkbox), `Cli`.
 - **Defaults come from WordPress, not from copies:** the tagline default and the default category slug are read from WordPress's own translated strings (`__( 'Just another WordPress site' )` and `_x( 'Uncategorized', 'Default category slug' )`); the developer confirms the exact strings in the first issue (§15.2).
 - **Reading Maintenance Mode:** check 10 reads the option `perfmaint_settings` (key `mode`) if it exists, and does nothing else. It never requires that plugin, never calls its code. Open question §15.4.
 - **No stored results, no cron, no REST.** The screen computes the ten answers when it loads.
@@ -148,6 +148,7 @@ All free (v0.1). Ten checks, one screen.
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
 | Ignored check ids | option `perflaunch_ignored`, not autoloaded | empty | yes, unless "keep data" |
+| "Keep data" (Tools → Launch Checklist, under the table: "Keep the ignore list when this plugin is deleted") | option `perflaunch_keep_data`, `'1'` when ticked, not autoloaded; unticking deletes it; per site | unticked | yes, unless "keep data" |
 
 - **Hooks:** filter `perflaunch_checks( $checks )` to add or remove a check (a check is a class with `id()`, `label()` and `run( Environment $env ): Result`); filter `perflaunch_result( $result, $id )`.
 - **Admin UI:** Tools → Launch Checklist, one screen. Top: the line (F2), the environment type. Below: ten rows, fixes first. Each row: name, state, cause, a link, "Ignore this one". States: each of the five result states, "Could not check", ignored. No empty or loading state (nothing is fetched). Plain-words fix text; each fix has a Learn more link to the performantweb.com guide (design guidance 14).
@@ -158,6 +159,7 @@ All free (v0.1). Ten checks, one screen.
 | `src/Registry`, `src/Result`, `src/Summary` | 1, 6 | administrator |
 | `src/Environment` | 2 | administrator |
 | `src/Ignored`, `src/Admin/IgnoreAction` | 3, 6 | administrator, editor (denied) |
+| `src/Admin/KeepDataAction`, `src/Lifecycle` | 6 | administrator, editor (denied) |
 | `src/Checks/*` | 1, 2, 4 | administrator |
 | `src/Admin/Screen` | 1, 2, 3, 6 | administrator, editor (denied) |
 | `src/Cli` | 5 | shell |
@@ -203,7 +205,7 @@ Edge cases to test: site language other than English (tagline and category); the
 - The Copy diagnostics block (C8) omits the admin email.
 
 ## 14. Install, upgrade, deactivate, uninstall
-Activation changes nothing for visitors and shows nothing. Deactivation loses nothing. Uninstall removes `perflaunch_ignored` unless "keep data" is ticked. No upgrade path exists yet (first release).
+Activation changes nothing for visitors and shows nothing. Deactivation loses nothing. Uninstall removes `perflaunch_ignored` and `perflaunch_keep_data` unless "keep data" is ticked; on multisite each site's own choice applies to that site. No upgrade path exists yet (first release).
 
 ## 15. Open questions
 1. Which of the ten checks WordPress's Site Health already covers, line by line. Does not change the plan: Site Health shows no per-check ignore and nothing about sample content (research, not checked). *(The developer, in the first issue; any overlap is noted in the readme.)*

@@ -17,6 +17,8 @@ class LifecycleTest extends WP_UnitTestCase {
 
 	private const OPTION = 'perflaunch_ignored';
 
+	private const KEEP = 'perflaunch_keep_data';
+
 	/**
 	 * Returned by get_option() when the option is absent (false is a real stored value elsewhere).
 	 */
@@ -51,12 +53,24 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( self::MISSING, get_option( self::OPTION, self::MISSING ) );
 	}
 
-	public function test_uninstall_with_keep_data_keeps_the_ignore_list() {
+	public function test_uninstall_with_keep_data_keeps_the_ignore_list_and_the_choice() {
 		update_option( self::OPTION, array( 'tagline' ), false );
+		update_option( self::KEEP, '1', false );
 
-		Lifecycle::uninstall( true );
+		Lifecycle::uninstall();
 
 		$this->assertSame( array( 'tagline' ), get_option( self::OPTION, self::MISSING ) );
+		$this->assertSame( '1', get_option( self::KEEP, self::MISSING ) );
+	}
+
+	public function test_uninstall_without_keep_data_removes_both() {
+		update_option( self::OPTION, array( 'tagline' ), false );
+		update_option( self::KEEP, 'yes', false ); // Anything but '1' is not a choice to keep.
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( self::MISSING, get_option( self::OPTION, self::MISSING ) );
+		$this->assertSame( self::MISSING, get_option( self::KEEP, self::MISSING ) );
 	}
 
 	public function test_uninstall_removes_the_ignore_list_on_every_site() {
@@ -71,8 +85,29 @@ class LifecycleTest extends WP_UnitTestCase {
 
 		Lifecycle::uninstall();
 
-		$this->assertSame( self::MISSING, $this->ignored_on( $first ) );
-		$this->assertSame( self::MISSING, $this->ignored_on( $second ) );
+		$this->assertSame( self::MISSING, $this->option_on( $first, self::OPTION ) );
+		$this->assertSame( self::MISSING, $this->option_on( $second, self::OPTION ) );
+	}
+
+	public function test_uninstall_keeps_data_only_on_the_site_that_chose_it() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs multisite: runs in the multisite run of bin/check.' );
+		}
+
+		$first  = get_current_blog_id();
+		$second = self::factory()->blog->create();
+		$this->set_ignored_on( $first );
+		$this->set_ignored_on( $second );
+		switch_to_blog( $first );
+		update_option( self::KEEP, '1', false );
+		restore_current_blog();
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( array( 'tagline' ), $this->option_on( $first, self::OPTION ) );
+		$this->assertSame( '1', $this->option_on( $first, self::KEEP ) );
+		$this->assertSame( self::MISSING, $this->option_on( $second, self::OPTION ) );
+		$this->assertSame( self::MISSING, $this->option_on( $second, self::KEEP ) );
 	}
 
 	/**
@@ -99,9 +134,9 @@ class LifecycleTest extends WP_UnitTestCase {
 		restore_current_blog();
 	}
 
-	private function ignored_on( int $blog_id ) {
+	private function option_on( int $blog_id, string $option ) {
 		switch_to_blog( $blog_id );
-		$value = get_option( self::OPTION, self::MISSING );
+		$value = get_option( $option, self::MISSING );
 		restore_current_blog();
 
 		return $value;

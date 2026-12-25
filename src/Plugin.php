@@ -36,6 +36,14 @@ final class Plugin {
 			}
 		);
 
+		// Runs only on a post to admin-post.php by a logged-in user (SPEC §14).
+		add_action(
+			'admin_post_perflaunch_keep_data', // A literal, so the class loads only when the form is posted.
+			static function (): void {
+				( new Admin\KeepDataAction() )->handle();
+			}
+		);
+
 		// Only under WP-CLI, so nothing loads on a page request (SPEC §6.4).
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'performant-launch', Cli::class );
