@@ -21,6 +21,9 @@ final class Screen {
 
 	public const SLUG = 'performant-launch-checklist';
 
+	// Links in the Next step cell get a 24px-high target with room between them (WCAG 2.2 target size).
+	private const LINK_STYLE = 'display:inline-block;padding:5px 0;margin-right:12px';
+
 	private const SUPPORT_URL = 'https://wordpress.org/support/plugin/performant-launch-checklist/';
 
 	/**
@@ -148,9 +151,9 @@ final class Screen {
 		echo '<td>' . esc_html( $this->state_label( $result->state() ) ) . '</td>';
 		echo '<td>' . esc_html( $result->cause() ) . '</td><td>';
 		if ( '' !== $result->link() ) {
-			echo '<a href="' . esc_url( $result->link() ) . '">' . esc_html( $result->link_label() ) . '</a> ';
+			echo '<a href="' . esc_url( $result->link() ) . '" style="' . esc_attr( self::LINK_STYLE ) . '">' . esc_html( $result->link_label() ) . '</a> ';
 		}
-		echo '<a href="' . esc_url( $learn ) . '" target="_blank" rel="noopener">' . esc_html__( 'Learn more', 'performant-launch-checklist' ) . '</a>';
+		echo '<a href="' . esc_url( $learn ) . '" target="_blank" rel="noopener" style="' . esc_attr( self::LINK_STYLE ) . '">' . esc_html__( 'Learn more', 'performant-launch-checklist' ) . '</a>';
 		$this->print_ignore_button( $id, $result->state(), $ignored );
 		echo '</td></tr>';
 	}
