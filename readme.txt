@@ -42,6 +42,15 @@ The admin email is flagged when it matches any of these:
 
 Capital letters do not matter. This list is a starting point and may change in a later version.
 
+= Can I run the checks from the command line? =
+
+Yes. Run `wp performant-launch check` in WP-CLI. It prints one row per check.
+
+* The command exits with 0 when no check needs a fix, and with 1 when at least one does. A check you have set to "Ignore this one" does not count.
+* Add `--format=json` to get the same rows as JSON. Each row has `id`, `label`, `state` and `cause`.
+
+The command only reads the checks. It does not change anything on the site and does not send any request.
+
 == Changelog ==
 
 = 0.1.0 =
