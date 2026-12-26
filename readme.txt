@@ -13,6 +13,35 @@ One screen of ten automatic checks before a site goes live: search engines, tagl
 
 Performant Launch Checklist is in development and not yet released.
 
+== Frequently Asked Questions ==
+
+= Doesn't Site Health already do this? =
+
+Partly. WordPress's Site Health screen (Tools → Site Health) runs its own tests, and some of them cover the same ground as this plugin's ten checks. Here is what Site Health does for each one:
+
+1. Search engines (noindex): Site Health also checks this. It reports when search engine visibility is turned off.
+2. Site address (https): Site Health also checks this. It tests whether the site's HTTPS connection works. This plugin checks whether the site address starts with http://.
+3. Tagline: Site Health does not check this.
+4. Site icon: Site Health does not check this.
+5. Sample content: Site Health does not check this.
+6. Admin email: Site Health does not check this.
+7. Permalinks: Site Health does not check this.
+8. Default category: Site Health does not check this.
+9. Error display: Site Health also checks this. It reports debug mode when WP_DEBUG is on and WP_DEBUG_DISPLAY is on. This plugin also counts WP_DEBUG_DISPLAY as on unless it is set to false.
+10. Maintenance mode: Site Health does not check this.
+
+This plugin adds what Site Health does not have: an "Ignore this one" choice for each check, kept per site; sample content and the tagline; the admin email check; and awareness of the site's environment type (such as staging or development).
+
+= Which admin emails count as placeholders? =
+
+The admin email is flagged when it matches any of these:
+
+* The domain is example.com, example.org, example.net or localhost.
+* The domain ends with .test, .local, .invalid or .example.
+* The part before the @ starts with noreply, no-reply, donotreply or do-not-reply.
+
+Capital letters do not matter. This list is a starting point and may change in a later version.
+
 == Changelog ==
 
 = 0.1.0 =
