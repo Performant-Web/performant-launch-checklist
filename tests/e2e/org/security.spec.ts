@@ -1,6 +1,6 @@
 import { test, expect, type RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 import type { Browser, Page } from '@playwright/test';
-import { securityProbe } from '../utils/debug-log';
+import { securityProbe, wpCli } from '../utils/debug-log';
 import { setPluginStatus, OUR_SCREEN } from '../utils/main-flow';
 import { submitLoginForm } from '../utils/login';
 
@@ -12,9 +12,18 @@ import { submitLoginForm } from '../utils/login';
 // own nonce for an action (`nonce_for`).
 const REST: string[] = [];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [ 'admin_post_perflaunch_keep_data' ];
+const ADMIN_POST: string[] = [
+	'admin_post_perflaunch_ignore',
+	'admin_post_perflaunch_keep_data',
+	'admin_post_perflaunch_unignore',
+];
 
 const KEEP_DATA = 'perflaunch_keep_data';
+const IGNORE = 'perflaunch_ignore';
+const UNIGNORE = 'perflaunch_unignore';
+// A check id the Registry knows. The nonce for these two actions is bound to it (IgnoreAction::nonce_action).
+const CHECK = 'noindex';
+const IGNORED_OPTION = 'perflaunch_ignored';
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
 
@@ -103,3 +112,68 @@ test.describe( 'Org pain suite: admin-post.php?action=perflaunch_keep_data', () 
 		expect( await keepDataTicked( page ), 'still unticked after' ).toBe( false );
 	} );
 } );
+
+/** Post an ignore or stop-ignoring form for one check, with this nonce (or none). */
+async function postIgnoreForm( page: Page, action: string, nonce: string | null ) {
+	const form: Record< string, string > = { action, check: CHECK };
+	if ( nonce !== null ) {
+		form._wpnonce = nonce;
+	}
+	return page.request.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0 } );
+}
+
+/** The ignore list as stored: empty when the option does not exist. */
+function storedIgnoreList(): string {
+	return wpCli( `option get ${ IGNORED_OPTION } --format=json` ).trim();
+}
+
+for ( const [ action, startsWith ] of [
+	[ IGNORE, '' ],
+	[ UNIGNORE, `["${ CHECK }"]` ],
+] ) {
+	test.describe( `Org pain suite: admin-post.php?action=${ action }`, () => {
+		test.beforeAll( async ( { requestUtils } ) => {
+			await setPluginStatus( requestUtils, 'active' );
+			securityProbe( 'on' );
+		} );
+
+		test.afterAll( () => {
+			securityProbe( 'off' );
+			wpCli( `option delete ${ IGNORED_OPTION }` );
+		} );
+
+		test( 'refuses anonymous users, subscribers, and a missing or wrong nonce, and stores nothing', async ( {
+			page,
+			browser,
+			requestUtils,
+		} ) => {
+			wpCli( `option delete ${ IGNORED_OPTION }` );
+			if ( startsWith ) {
+				wpCli( `option update ${ IGNORED_OPTION } '${ startsWith }' --format=json` );
+			}
+			const before = storedIgnoreList();
+
+			const anonymous = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+			const anonymousResponse = await anonymous.request.post( '/wp-admin/admin-post.php', {
+				form: { action, check: CHECK },
+				maxRedirects: 0,
+			} );
+			expect( anonymousResponse.status(), 'anonymous' ).toBeGreaterThanOrEqual( 400 );
+			await anonymous.close();
+
+			const subscriber = await subscriberPage( browser, requestUtils );
+			const probe = await subscriber.request.get(
+				`/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=${ action }_${ CHECK }`
+			);
+			const { nonce } = ( await probe.json() ) as Probe;
+			expect( nonce, 'the subscriber has a nonce of their own' ).not.toBe( '' );
+			expect( ( await postIgnoreForm( subscriber, action, nonce ) ).status(), 'subscriber with their own nonce' ).toBe( 403 );
+			await subscriber.context().close();
+
+			expect( ( await postIgnoreForm( page, action, null ) ).status(), 'administrator, missing nonce' ).toBe( 403 );
+			expect( ( await postIgnoreForm( page, action, 'wrong-nonce' ) ).status(), 'administrator, wrong nonce' ).toBe( 403 );
+
+			expect( storedIgnoreList(), 'the ignore list is unchanged' ).toBe( before );
+		} );
+	} );
+}
