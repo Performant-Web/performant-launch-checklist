@@ -7,7 +7,7 @@
 | Slug | `performant-launch-checklist` (free on WordPress.org: yes, checked 2026-12-25; recheck before the repo is created) |
 | Status | approved 2026-12-25 |
 | Category | site-health-performance |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-26 (v0.2 added) |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-launch-checklist.md` |
 | Prefix | `perflaunch_` (options, hooks); namespace `Performant\LaunchChecklist`; CLI `wp performant-launch` |
@@ -104,6 +104,23 @@ All free (v0.1). Ten checks, one screen.
 
 **Not doing (v1), and why:** fixing for the owner (a wrong automatic change to a client site is worse than a link); custom checks and a saved report (not asked for, nothing to build on until v0.1 has users); a re-check after updates (needs background work, and rule 4); a check of page content, speed, forms or email delivery (other plugins' jobs, and each needs a request or a judgment); WooCommerce's own Coming soon setting (§15.3); a notice anywhere else (rule 3).
 
+### v0.2 scope (written 2026-12-26)
+
+Written from every line of this file that says "later": the parity table of §4 has no row marked later (every row is v0.1 or not doing), so v0.2 comes from §7's deferred lines and §15.3. **v0.2** items are free, need no outside connection, no dependency and no new personal data. Everything v0.1 says stays as written; where v0.2 changes a v0.1 sentence, the change is stated here and takes effect when v0.2 ships.
+
+| # | Item (id) | Fix when | Link to | Mark |
+| --- | --- | --- | --- | --- |
+| 11 | WooCommerce Coming soon (`woo-coming-soon`) | WooCommerce is active and its Coming soon setting is on | WooCommerce's own settings screen. If WooCommerce is not active: "Not checked", not counted | **v0.2** (F6) |
+| n/a | Checks added through `perflaunch_checks` (`custom-checks`) | an added check says it needs fixing | whatever link that check gives | **v0.2** (F7) |
+
+| Capability | In v0.2 |
+| --- | --- |
+| Check 11, in the same states as checks 1 to 10, with the same ignore and environment rules | yes (F6) |
+| A check added by the filter shows on the screen and in the CLI, counts, and can be ignored | yes (F7) |
+| The top line and the CLI say how many checks ran, not "ten" | yes (F6; changes the v0.1 wording once check 11 exists) |
+
+**Not in v0.2, and not decided here:** a saved report, a re-check after updates and fixing for the owner. Each is listed under "Decisions for Mike" in the pull request that added this section; §7's "Not doing" stands until Mike decides. Checks of page content, speed, forms or email delivery stay out (they need a request, §6.2).
+
 ## 8. User flows and acceptance criteria
 1. **Run the checklist (F1, F2)**
    - [ ] Given a fresh WordPress install, when an administrator opens Tools → Launch Checklist, then ten rows show, each with a name, a state and, for a fix, a one-line cause and a link to the setting.
@@ -139,6 +156,23 @@ All free (v0.1). Ten checks, one screen.
    - [ ] On multisite, each site's screen checks that site and keeps its own ignore list; there is no network screen.
    - [ ] Given a check throws an error, then its row reads "Could not check" with the cause, and the other nine still show.
 
+7. **WooCommerce Coming soon (F6, v0.2)**
+   - [ ] Given WooCommerce is not active, then check 11 reads "Not checked" and is not counted in the top line.
+   - [ ] Given WooCommerce is active and its Coming soon setting is off, then check 11 passes.
+   - [ ] Given it is on and the environment type is `production` (or not set), then check 11 is a fix with a one-line cause and a link to WooCommerce's settings screen.
+   - [ ] Given it is on and the type is `local`, `development` or `staging`, then check 11 reads "Expected" and does not count as a fix.
+   - [ ] Given check 11 needs fixing and an administrator presses "Ignore this one", then it reads "Ignored" and the choice is kept like the other ten (flow 3).
+   - [ ] Given check 11 exists and all checks pass, then the top line reads "None of the eleven checks needs fixing" followed by "This list is not everything", and the CLI prints eleven lines. The number in the words comes from the number of checks that ran.
+   - [ ] Given WooCommerce's setting cannot be read, then the row reads "Could not check" with the cause and the others still show (flow 6).
+   - [ ] Permission: without `manage_options`, nothing about check 11 is shown or answered (as flow 6).
+8. **Checks added by other code (F7, v0.2)**
+   - [ ] Given another plugin adds a check through `perflaunch_checks`, when an administrator opens the screen, then its row shows with its name, state, cause and link, and it counts in the top line like any other.
+   - [ ] Given that check needs fixing, when "Ignore this one" is pressed, then its id is stored and it reads "Ignored"; given an id that no registered check has, then nothing is stored (flow 3 holds, with "one of the ten" read as "one of the registered checks").
+   - [ ] Given a stored ignored id whose check is no longer registered, then no row shows, nothing is counted and the id stays stored; if the check returns it is still ignored.
+   - [ ] Given an added check throws an error, or returns something that is not a `Result`, then its row reads "Could not check" and the other rows still show (flow 6).
+   - [ ] Given an added check has the same id as an earlier one, then the earlier one is used and the added one is not shown; this is written in the developer docs, not on the screen.
+   - [ ] Empty state: given no check is added, the screen is as in v0.1 plus check 11.
+
 ## 9. Design
 - **Components** (CORE C8 and `Lifecycle` excluded): `Registry` (the list of ten, in order), `Result` (one check's answer: state, cause, link), `Environment` (reads `wp_get_environment_type()` and says which checks it changes), `Ignored` (the stored list), `Summary` (the top line from the results), `Checks\Noindex`, `Checks\Https`, `Checks\Tagline`, `Checks\SiteIcon`, `Checks\SampleContent`, `Checks\AdminEmail`, `Checks\Permalinks`, `Checks\DefaultCategory`, `Checks\DebugDisplay`, `Checks\Maintenance` (each one function and one test), `Admin\Screen`, `Admin\IgnoreAction`, `Admin\KeepDataAction` (the "keep data" checkbox), `Cli`.
 - **Defaults come from WordPress, not from copies:** the tagline default and the default category slug are read from WordPress's own translated strings (`__( 'Just another WordPress site' )` and `_x( 'Uncategorized', 'Default category slug' )`); the developer confirms the exact strings in the first issue (§15.2).
@@ -164,6 +198,17 @@ All free (v0.1). Ten checks, one screen.
 | `src/Admin/Screen` | 1, 2, 3, 6 | administrator, editor (denied) |
 | `src/Cli` | 5 | shell |
 
+### v0.2 components (written 2026-12-26)
+- **New components** (one class per file; §9's list stays): `Checks\WooComingSoon` (check 11: one function, one test; reads WooCommerce's setting only and never calls its code; how it learns the plugin is active is §15.7) and `Check` (the interface a check implements: `id()`, `label()`, `run( Environment $env ): Result`, so `Registry` can refuse anything else from the filter).
+- **Changed components:** `Registry` validates what `perflaunch_checks` returns (drops entries that are not a `Check`, keeps the first of a repeated id, built-ins first); `Admin\IgnoreAction` accepts ids from `Registry` instead of a fixed list of ten; `Summary` and `Cli` take the count from the results; `Environment` says check 11 is "expected" on `local`, `development` and `staging`, a fix on `production`.
+- **Stored data:** none new. Ids of added checks go in `perflaunch_ignored`; uninstall already removes it. No new personal data, so §13 and §14 stand.
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/Checks/WooComingSoon` | 7 | administrator |
+| `src/Check` | 8 | administrator |
+| `src/Registry`, `src/Admin/IgnoreAction`, `src/Summary`, `src/Cli`, `src/Environment` (changed) | 7, 8 | administrator, editor (denied), shell |
+
 ## 10. Performance budget
 
 | Context | Budget | How measured |
@@ -172,6 +217,14 @@ All free (v0.1). Ten checks, one screen.
 | Our admin screen | at most 4 queries of our own (the posts check, the category check, the two options not already loaded) and no outside request; time recorded, judged nightly | PHPUnit; nightly |
 | The CLI command | no outside request; same queries as the screen | PHPUnit |
 | Background work | none | PHPUnit: no scheduled event is registered |
+
+**v0.2 budget (F6, F7):**
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| Front-end page | +0 queries, 0 bytes of our code (check 11 runs only on the screen and in the CLI) | PR gate |
+| Our admin screen with check 11 | the v0.1 budget plus at most 1 query of our own (WooCommerce's option, if not already loaded) and no outside request; added checks' own time is recorded nightly, not budgeted | PHPUnit; nightly |
+| Background work | none | PHPUnit |
 
 ## 11. Compatibility
 - Versions: `research/PRODUCTION_PROFILE.md` floors and matrix.
@@ -195,6 +248,9 @@ All free (v0.1). Ten checks, one screen.
 | §6.2 | `tests/phpunit/NoRequestsTest.php` | `pre_http_request` is never reached |
 | §6.3, §6.4, §6.7 | `tests/phpunit/NoExtrasTest.php` | No `admin_notices`, admin-bar, dashboard-widget, Site Health or cron hook is added by us; no link out of the screen except Learn more and support |
 | §6.4 | the front-end query budget in `bin/check` | +0 |
+| Flow 7 (v0.2) | `tests/phpunit/Checks/WooComingSoonTest.php`, `tests/phpunit/EnvironmentTest.php`, `tests/phpunit/SummaryTest.php` | Each line of flow 7 holds, including the word for the count and "Not checked" without WooCommerce |
+| Flow 8 (v0.2) | `tests/phpunit/RegistryTest.php`, `tests/phpunit/IgnoredTest.php`, `tests/phpunit/ErrorIsolationTest.php`, `tests/e2e/custom-check.spec.ts` | Added checks show, count and ignore; unknown ids refused; stale ids kept; bad return values and repeated ids handled |
+| §6.1, §6.2 (v0.2) | `tests/phpunit/ReadOnlyTest.php`, `tests/phpunit/NoRequestsTest.php` | Both still hold with check 11 and a sample added check |
 
 Edge cases to test: site language other than English (tagline and category); the sample post edited and then restored; a site in a subfolder; `WP_ENVIRONMENT_TYPE` set to an unknown word (WordPress falls back to production); an admin email in capitals; multisite with the plugin active on one site; right-to-left; keyboard only and axe in light and dark.
 
@@ -213,6 +269,9 @@ Activation changes nothing for visitors and shows nothing. Deactivation loses no
 3. WooCommerce's own Coming soon setting is a launch trap for stores; it is not in the research's ten. Whether and how to check it. *(Not in v0.1; to be read and decided before a later version.)*
 4. How check 10 learns Maintenance Mode's state: reading its option couples us to its storage. A small public function in Maintenance Mode would be better. *(The developer, with the Maintenance Mode repo's owner.)*
 5. Which "placeholder" admin emails matter in real installers (hosting panels, local dev tools); the list in check 6 is a starting point. *(The developer, from installers' documentation.)*
+6. *(v0.2)* Whether check 11 should treat `local` and `development` as "expected" as well as `staging`. Written as expected on all three, mirroring checks 1, 2 and 9. *(Mike, at approval.)*
+7. *(v0.2)* Where WooCommerce stores its Coming soon setting, how to tell WooCommerce is active without calling its code, and from which WooCommerce version the setting exists. Nothing about this is in the research, so none of it is written here. Check 11 is not built until this is read from WooCommerce's own documentation. *(The developer, in the first issue for F6; same coupling concern as §15.4. Answers §15.3.)*
+8. *(v0.2)* Whether an added check's link may point outside our own admin pages. Written as: our own admin pages and the site's other admin pages only, so the §12 "no link out of the screen" test still holds. *(The developer.)*
 
 ## 16. Sources
 - Plugin directory API, searches "launch checklist", "pre launch checklist", "go live checklist", "site launch", "search engine visibility discourage": https://api.wordpress.org/plugins/info/1.2/, 2026-12-25.
