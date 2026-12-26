@@ -5,7 +5,8 @@ import { testsCli, wpCli } from './utils/debug-log';
 // Tools → Launch Checklist in left-to-right and right-to-left. The right-to-left page is made by a
 // test-only mu-plugin (tests/e2e/fixtures/rtl.php) because the dev stack has no right-to-left
 // language installed; it is copied in for this spec only and removed afterwards. The baselines are
-// written by visual-baselines.yml (bin/check --baselines), not committed by hand.
+// written by visual-baselines.yml (bin/check --baselines), not committed by hand. Any change to the
+// screen's layout moves them (#47's link spacing did), so that PR carries the `update-baselines` label.
 const FIXTURE = 'plugins/performant-launch-checklist/tests/e2e/fixtures/rtl.php';
 const MU_PLUGIN = 'wp-content/mu-plugins/perflaunch-rtl.php';
 const SCREEN = { path: 'tools.php', query: 'page=performant-launch-checklist' };
