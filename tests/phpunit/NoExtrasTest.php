@@ -12,6 +12,7 @@ use Performant\LaunchChecklist\Environment;
 use Performant\LaunchChecklist\Ignored;
 use Performant\LaunchChecklist\Plugin;
 use Performant\LaunchChecklist\Registry;
+use Performant\LaunchChecklist\Result;
 use WP_UnitTestCase;
 
 /**
@@ -93,6 +94,22 @@ class NoExtrasTest extends WP_UnitTestCase {
 	}
 
 	public function test_screen_links_only_to_the_site_and_performantweb() {
+		$this->assert_screen_links_stay_on_site();
+	}
+
+	public function test_screen_links_only_to_the_site_and_performantweb_with_an_off_site_added_check() {
+		add_filter(
+			'perflaunch_checks',
+			static fn( $checks ) => array_merge( $checks, array( new FakeCheck( 'added-check', Result::fix( 'x', 'https://example.com/x', 'Elsewhere' ) ) ) )
+		);
+
+		$this->assert_screen_links_stay_on_site();
+	}
+
+	/**
+	 * Render the screen and assert every link on it is ours, the guide or the support forum.
+	 */
+	private function assert_screen_links_stay_on_site(): void {
 		$env     = new Environment( 'production' );
 		$results = ( new Registry() )->run( $env, new Ignored() );
 		ob_start();
