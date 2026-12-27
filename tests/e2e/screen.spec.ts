@@ -29,7 +29,7 @@ test.describe( 'Admin Screen, fixed state', () => {
 		setOption( 'blogdescription', originalTagline );
 	} );
 
-	test( 'an administrator sees ten rows and a top line that matches the fixes', async ( { admin, page } ) => {
+	test( 'an administrator sees eleven rows and a top line that matches the fixes', async ( { admin, page } ) => {
 		// Search engines discouraged and the default tagline: both are "Fix" on every run.
 		setOption( 'blog_public', '0' );
 		setOption( 'blogdescription', DEFAULT_TAGLINE );
@@ -37,7 +37,7 @@ test.describe( 'Admin Screen, fixed state', () => {
 		await admin.visitAdminPage( 'tools.php', 'page=performant-launch-checklist' );
 
 		await expect( page.getByRole( 'heading', { level: 1, name: 'Launch Checklist' } ) ).toBeVisible();
-		await expect( page.locator( 'table.widefat tbody tr' ) ).toHaveCount( 10 );
+		await expect( page.locator( 'table.widefat tbody tr' ) ).toHaveCount( 11 );
 
 		const fixes = await page.locator( 'table.widefat tbody tr td:nth-child(2)', { hasText: /^Fix$/ } ).count();
 		expect( fixes ).toBeGreaterThanOrEqual( 2 );
