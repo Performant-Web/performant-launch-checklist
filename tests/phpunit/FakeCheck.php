@@ -21,8 +21,9 @@ class FakeCheck implements Check {
 	 *
 	 * @param string      $id     Id.
 	 * @param Result|null $result Answer; null throws.
+	 * @param string      $label  Name shown on the screen; empty means the id.
 	 */
-	public function __construct( private string $id, private ?Result $result ) {
+	public function __construct( private string $id, private ?Result $result, private string $label = '' ) {
 	}
 
 	public function id(): string {
@@ -30,7 +31,7 @@ class FakeCheck implements Check {
 	}
 
 	public function label(): string {
-		return $this->id;
+		return '' === $this->label ? $this->id : $this->label;
 	}
 
 	public function run( Environment $env ): Result {

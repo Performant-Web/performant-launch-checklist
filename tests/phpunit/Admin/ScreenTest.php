@@ -11,6 +11,8 @@ use Performant\LaunchChecklist\Admin\Screen;
 use Performant\LaunchChecklist\Environment;
 use Performant\LaunchChecklist\Ignored;
 use Performant\LaunchChecklist\Registry;
+use Performant\LaunchChecklist\Result;
+use Performant\LaunchChecklist\Tests\FakeCheck;
 use WP_UnitTestCase;
 
 /**
@@ -28,6 +30,71 @@ class ScreenTest extends WP_UnitTestCase {
 		ob_start();
 		( new Screen() )->print_page( $env, $results );
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Offer one added check through perflaunch_checks.
+	 *
+	 * @param string $id     Check id.
+	 * @param string $label  Check name.
+	 * @param Result $result The answer.
+	 */
+	private function add_check( string $id, string $label, Result $result ): void {
+		add_filter(
+			'perflaunch_checks',
+			static fn( $checks ) => array_merge( $checks, array( new FakeCheck( $id, $result, $label ) ) )
+		);
+	}
+
+	/**
+	 * The table row printed for a check name.
+	 *
+	 * @param string $html  The page.
+	 * @param string $label The check name as the page prints it.
+	 */
+	private function row_for( string $html, string $label ): string {
+		preg_match( '/<tr><td>' . preg_quote( esc_html( $label ), '/' ) . '<\/td>.*?<\/tr>/s', $html, $m );
+		return $m[0] ?? '';
+	}
+
+	public function test_added_check_row_has_its_name_state_cause_link_and_ignore_form() {
+		$this->add_check( 'added-check', 'Added check', Result::fix( 'The thing is off.', admin_url( 'options-general.php' ), 'Settings' ) );
+		$row = $this->row_for( $this->render( new Environment( 'production' ) ), 'Added check' );
+
+		$this->assertStringContainsString( '<td>Fix</td>', $row );
+		$this->assertStringContainsString( 'The thing is off.', $row );
+		$this->assertStringContainsString( 'href="' . esc_url( admin_url( 'options-general.php' ) ) . '"', $row );
+		$this->assertStringContainsString( '>Settings</a>', $row );
+		$this->assertStringContainsString( 'name="check" value="added-check"', $row );
+		$this->assertStringContainsString( 'Ignore this one', $row );
+	}
+
+	public function test_added_check_link_off_the_site_is_not_printed_but_the_cause_is() {
+		$this->add_check( 'added-check', 'Added check', Result::fix( 'The thing is off.', 'https://example.com/x', 'Elsewhere' ) );
+		$row = $this->row_for( $this->render( new Environment( 'production' ) ), 'Added check' );
+
+		$this->assertStringContainsString( 'The thing is off.', $row );
+		$this->assertStringContainsString( '<td>Fix</td>', $row );
+		$this->assertStringNotContainsString( 'example.com', $row );
+		$this->assertStringNotContainsString( 'Elsewhere', $row );
+	}
+
+	public function test_added_check_name_and_cause_are_escaped() {
+		$this->add_check( 'added-check', '<script>alert(1)</script>', Result::fix( '<b>cause</b>' ) );
+		$html = $this->render( new Environment( 'production' ) );
+
+		$this->assertStringNotContainsString( '<script>alert(1)', $html );
+		$this->assertStringNotContainsString( '<b>cause</b>', $html );
+		$row = $this->row_for( $html, '<script>alert(1)</script>' );
+		$this->assertStringContainsString( '&lt;b&gt;cause&lt;/b&gt;', $row );
+	}
+
+	public function test_added_check_row_has_no_learn_more_link_but_built_in_rows_do() {
+		$this->add_check( 'added-check', 'Added check', Result::fix( 'The thing is off.' ) );
+		$html = $this->render( new Environment( 'production' ) );
+
+		$this->assertStringNotContainsString( 'Learn more', $this->row_for( $html, 'Added check' ) );
+		$this->assertStringContainsString( 'https://performantweb.com/guides/launch-checklist/#noindex', $html );
 	}
 
 	public function test_prints_ten_rows_with_fixes_first() {

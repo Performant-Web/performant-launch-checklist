@@ -7,6 +7,7 @@
 
 namespace Performant\LaunchChecklist\Admin;
 
+use Performant\LaunchChecklist\Check;
 use Performant\LaunchChecklist\Diagnostics;
 use Performant\LaunchChecklist\Environment;
 use Performant\LaunchChecklist\Ignored;
@@ -66,11 +67,13 @@ final class Screen {
 	 * @param array<string, Result> $results Results by id, in Registry order.
 	 */
 	public function print_page( Environment $env, array $results ): void {
-		$summary = new Summary();
-		$ignored = ( new Ignored() )->all();
-		$labels  = array();
+		$summary  = new Summary();
+		$ignored  = ( new Ignored() )->all();
+		$labels   = array();
+		$built_in = array();
 		foreach ( ( new Registry() )->checks() as $check ) {
-			$labels[ $check->id() ] = $check->label();
+			$labels[ $check->id() ]   = $check->label();
+			$built_in[ $check->id() ] = self::is_built_in( $check );
 		}
 
 		echo '<div class="wrap"><h1>' . esc_html__( 'Launch Checklist', 'performant-launch-checklist' ) . '</h1>';
@@ -87,7 +90,7 @@ final class Screen {
 		}
 		echo '</tr></thead><tbody>';
 		foreach ( $summary->sorted( $results ) as $id => $result ) {
-			$this->print_row( $id, $labels[ $id ] ?? $id, $result, in_array( $id, $ignored, true ) );
+			$this->print_row( $id, $labels[ $id ] ?? $id, $result, in_array( $id, $ignored, true ), $built_in[ $id ] ?? false );
 		}
 		echo '</tbody></table>';
 		$this->print_keep_data();
@@ -137,23 +140,45 @@ final class Screen {
 	}
 
 	/**
+	 * Only the built-in checks have a guide, so only their rows get Learn more (SPEC §15.8).
+	 *
+	 * @param Check $check The check.
+	 */
+	private static function is_built_in( Check $check ): bool {
+		return str_starts_with( get_class( $check ), 'Performant\\LaunchChecklist\\Checks\\' );
+	}
+
+	/**
+	 * A fix link is printed only when it is on this site's admin, whichever check gave it (SPEC §15.8).
+	 *
+	 * @param string $link The link the result gives, or empty.
+	 */
+	private function local_link( string $link ): string {
+		return '' !== $link && str_starts_with( $link, admin_url() ) ? $link : '';
+	}
+
+	/**
 	 * One table row.
 	 *
-	 * @param string $id     Check id.
-	 * @param string $label  Check name.
-	 * @param Result $result  The result.
-	 * @param bool   $ignored Whether the id is on the ignore list.
+	 * @param string $id       Check id.
+	 * @param string $label    Check name.
+	 * @param Result $result   The result.
+	 * @param bool   $ignored  Whether the id is on the ignore list.
+	 * @param bool   $built_in Whether the check is one of ours, so it has a guide.
 	 */
-	private function print_row( string $id, string $label, Result $result, bool $ignored ): void {
-		$learn = '' !== $result->learn_more() ? $result->learn_more() : Result::guide_url( $id );
+	private function print_row( string $id, string $label, Result $result, bool $ignored, bool $built_in ): void {
+		$link = $this->local_link( $result->link() );
 
 		echo '<tr><td>' . esc_html( $label ) . '</td>';
 		echo '<td>' . esc_html( $this->state_label( $result->state() ) ) . '</td>';
 		echo '<td>' . esc_html( $result->cause() ) . '</td><td>';
-		if ( '' !== $result->link() ) {
-			echo '<a href="' . esc_url( $result->link() ) . '" style="' . esc_attr( self::LINK_STYLE ) . '">' . esc_html( $result->link_label() ) . '</a> ';
+		if ( '' !== $link ) {
+			echo '<a href="' . esc_url( $link ) . '" style="' . esc_attr( self::LINK_STYLE ) . '">' . esc_html( $result->link_label() ) . '</a> ';
 		}
-		echo '<a href="' . esc_url( $learn ) . '" target="_blank" rel="noopener" style="' . esc_attr( self::LINK_STYLE ) . '">' . esc_html__( 'Learn more', 'performant-launch-checklist' ) . '</a>';
+		if ( $built_in ) {
+			$learn = '' !== $result->learn_more() ? $result->learn_more() : Result::guide_url( $id );
+			echo '<a href="' . esc_url( $learn ) . '" target="_blank" rel="noopener" style="' . esc_attr( self::LINK_STYLE ) . '">' . esc_html__( 'Learn more', 'performant-launch-checklist' ) . '</a>';
+		}
 		$this->print_ignore_button( $id, $result->state(), $ignored );
 		echo '</td></tr>';
 	}
