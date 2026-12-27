@@ -34,7 +34,7 @@ class ErrorIsolationTest extends WP_UnitTestCase {
 
 		$this->assertSame( Result::ERROR, $results['boom']->state() );
 		$this->assertSame( 'It broke.', $results['boom']->cause() );
-		$this->assertCount( 11, $results );
+		$this->assertCount( 12, $results );
 		$this->assertArrayHasKey( 'maintenance', $results );
 	}
 
@@ -64,7 +64,7 @@ class ErrorIsolationTest extends WP_UnitTestCase {
 
 		$this->assertSame( Result::ERROR, $results['wrong-type']->state() );
 		$this->assertNotSame( '', $results['wrong-type']->cause() );
-		$this->assertCount( 11, $results );
+		$this->assertCount( 12, $results );
 		$this->assertArrayHasKey( 'maintenance', $results );
 	}
 }

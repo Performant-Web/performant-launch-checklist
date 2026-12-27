@@ -52,7 +52,7 @@ class CliTest extends WP_UnitTestCase {
 		$results = ( new Registry() )->run( LaunchSite::env( 'production' ), new Ignored() );
 		$rows    = ( new Cli() )->report( $results );
 
-		$this->assertCount( 10, $rows );
+		$this->assertCount( 11, $rows );
 		$this->assertSame( ( new Registry() )->ids(), array_column( $rows, 'id' ) );
 		foreach ( $rows as $row ) {
 			$this->assertSame( array( 'id', 'label', 'state', 'cause' ), array_keys( $row ) );
@@ -72,7 +72,7 @@ class CliTest extends WP_UnitTestCase {
 		$results = ( new Registry() )->run( LaunchSite::env( 'production' ), new Ignored() );
 		$rows    = ( new Cli() )->report( $results );
 
-		$this->assertCount( 11, $rows );
+		$this->assertCount( 12, $rows );
 		$this->assertSame( array_merge( $ten, array( 'added' ) ), array_column( $rows, 'id' ) );
 		$this->assertSame( 1, ( new Cli() )->exit_code( $results ) );
 	}
@@ -84,7 +84,7 @@ class CliTest extends WP_UnitTestCase {
 		}
 		$results['added'] = Result::pass();
 
-		$this->assertCount( 11, ( new Cli() )->report( $results ) );
+		$this->assertCount( 12, ( new Cli() )->report( $results ) );
 		$this->assertSame( 0, ( new Cli() )->exit_code( $results ) );
 	}
 

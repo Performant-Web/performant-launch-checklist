@@ -101,7 +101,7 @@ class ScreenTest extends WP_UnitTestCase {
 		update_option( 'blogdescription', 'Just another WordPress site' );
 		$html = $this->render( new Environment( 'production' ) );
 
-		$this->assertSame( 10, substr_count( $html, '<tr><td>' ) );
+		$this->assertSame( 11, substr_count( $html, '<tr><td>' ) );
 		$this->assertStringContainsString( 'thing', $html );
 		$first = strpos( $html, '<tr><td>' );
 		$this->assertSame( '<td>Fix</td>', substr( $html, strpos( $html, '</td>', $first ) + 5, 12 ) );

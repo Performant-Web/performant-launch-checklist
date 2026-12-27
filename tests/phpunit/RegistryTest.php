@@ -22,7 +22,7 @@ require_once __DIR__ . '/FakeCheck.php';
  */
 class RegistryTest extends WP_UnitTestCase {
 
-	private const IDS = array( 'noindex', 'https', 'tagline', 'site-icon', 'sample-content', 'admin-email', 'permalinks', 'default-category', 'debug-display', 'maintenance' );
+	private const IDS = array( 'noindex', 'https', 'tagline', 'site-icon', 'sample-content', 'admin-email', 'permalinks', 'default-category', 'debug-display', 'maintenance', 'woo-coming-soon' );
 
 	public function test_the_ten_ids_come_in_spec_order() {
 		$this->assertSame( self::IDS, ( new Registry() )->ids() );
@@ -44,7 +44,7 @@ class RegistryTest extends WP_UnitTestCase {
 
 		$this->assertSame( 'https', $ids[0] );
 		$this->assertSame( 'extra', end( $ids ) );
-		$this->assertSame( 10, count( $ids ) );
+		$this->assertSame( 11, count( $ids ) );
 	}
 
 	public function test_an_ignored_fix_comes_back_as_ignored() {
@@ -86,7 +86,7 @@ class RegistryTest extends WP_UnitTestCase {
 
 		$ids = ( new Registry() )->ids();
 
-		$this->assertCount( 12, $ids );
+		$this->assertCount( 13, $ids );
 		$this->assertSame( array_merge( self::IDS, array( 'zeta', 'alpha' ) ), $ids );
 	}
 
@@ -101,7 +101,7 @@ class RegistryTest extends WP_UnitTestCase {
 
 		$checks = ( new Registry() )->checks();
 
-		$this->assertCount( 10, $checks );
+		$this->assertCount( 11, $checks );
 		$this->assertInstanceOf( Noindex::class, $checks[0] );
 	}
 
