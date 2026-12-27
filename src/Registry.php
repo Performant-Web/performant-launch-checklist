@@ -25,36 +25,32 @@ use Performant\LaunchChecklist\Checks\Tagline;
 final class Registry {
 
 	/**
-	 * The checks in SPEC §7 order, after the perflaunch_checks filter. Anything that is not a
-	 * Check, or repeats an id, is dropped.
+	 * The built-in classes, in SPEC §7 order.
+	 */
+	private const BUILT_INS = array(
+		Noindex::class,
+		Https::class,
+		Tagline::class,
+		SiteIcon::class,
+		SampleContent::class,
+		AdminEmail::class,
+		Permalinks::class,
+		DefaultCategory::class,
+		DebugDisplay::class,
+		Maintenance::class,
+	);
+
+	/**
+	 * The checks after the perflaunch_checks filter: the built-ins still offered come first in
+	 * SPEC §7 order, then the added checks in the filter's order. A repeated id keeps its first
+	 * entry, so a built-in always wins its id. A filter that returns no array gets the built-ins.
 	 *
 	 * @return Check[]
 	 */
 	public function checks(): array {
-		$checks = apply_filters(
-			'perflaunch_checks',
-			array(
-				new Noindex(),
-				new Https(),
-				new Tagline(),
-				new SiteIcon(),
-				new SampleContent(),
-				new AdminEmail(),
-				new Permalinks(),
-				new DefaultCategory(),
-				new DebugDisplay(),
-				new Maintenance(),
-			)
-		);
+		$offered = apply_filters( 'perflaunch_checks', $this->built_ins_list() );
 
-		$kept = array();
-		foreach ( is_array( $checks ) ? $checks : array() as $check ) {
-			if ( $check instanceof Check && ! isset( $kept[ $check->id() ] ) ) {
-				$kept[ $check->id() ] = $check;
-			}
-		}
-
-		return array_values( $kept );
+		return $this->merge( is_array( $offered ) ? $offered : $this->built_ins_list() );
 	}
 
 	/**
@@ -90,6 +86,84 @@ final class Registry {
 		}
 
 		return $results;
+	}
+
+	/**
+	 * The ten built-ins, freshly built, in SPEC §7 order.
+	 *
+	 * @return Check[]
+	 */
+	private function built_ins_list(): array {
+		return array_map( static fn( string $built_in ): Check => new $built_in(), self::BUILT_INS );
+	}
+
+	/**
+	 * Keeps the usable entries, built-ins first, and drops repeated ids.
+	 *
+	 * @param mixed[] $offered What the filter returned.
+	 * @return Check[]
+	 */
+	private function merge( array $offered ): array {
+		$usable = array_values( array_filter( $offered, fn( $entry ): bool => $this->is_usable( $entry ) ) );
+
+		$ordered = array();
+		foreach ( self::BUILT_INS as $class ) {
+			$found = $this->first_of_class( $usable, $class );
+			if ( null !== $found ) {
+				$ordered[] = $found;
+			}
+		}
+		foreach ( $usable as $check ) {
+			if ( ! in_array( get_class( $check ), self::BUILT_INS, true ) ) {
+				$ordered[] = $check;
+			}
+		}
+
+		$kept = array();
+		foreach ( $ordered as $check ) {
+			if ( ! isset( $kept[ $check->id() ] ) ) {
+				$kept[ $check->id() ] = $check;
+			}
+		}
+
+		return array_values( $kept );
+	}
+
+	/**
+	 * A Check whose id is a non-empty key that the ignore form can store, and whose id() and
+	 * label() do not throw. Anything else cannot have a row.
+	 *
+	 * @param mixed $entry A filter entry.
+	 */
+	private function is_usable( mixed $entry ): bool {
+		if ( ! $entry instanceof Check ) {
+			return false;
+		}
+
+		try {
+			$id = $entry->id();
+			$entry->label();
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+
+		return '' !== $id && sanitize_key( $id ) === $id;
+	}
+
+	/**
+	 * The first entry that is exactly the given built-in class, or null.
+	 *
+	 * @param Check[] $checks The usable entries.
+	 * @param string  $built_in A built-in class name.
+	 */
+	private function first_of_class( array $checks, string $built_in ): ?Check {
+		foreach ( $checks as $check ) {
+			if ( get_class( $check ) === $built_in ) {
+				return $check;
+			}
+		}
+
+		return null;
 	}
 
 	/**
