@@ -31,7 +31,7 @@ final class Summary {
 	}
 
 	/**
-	 * The first line. It says "ten" only when ten checks ran (§6.5: never say more than it looked at).
+	 * The first line. It names the number of checks that ran, so it never says more than it looked at (§6.5).
 	 *
 	 * @param array<string, Result> $results Results by id.
 	 */
@@ -39,13 +39,58 @@ final class Summary {
 		$fixes = $this->count_fixes( $results );
 
 		if ( 0 === $fixes ) {
-			return 10 === count( $results )
-				? __( 'None of the ten checks needs fixing', 'performant-launch-checklist' )
-				: __( 'None of the checks needs fixing', 'performant-launch-checklist' );
+			return $this->none_needs_fixing( count( $results ) );
 		}
 
 		/* translators: %d: number of fixes. */
 		return sprintf( _n( '%d thing to fix', '%d things to fix', $fixes, 'performant-launch-checklist' ), $fixes );
+	}
+
+	/**
+	 * "None of the eleven checks needs fixing", or "No checks ran" when a filter removed them all.
+	 *
+	 * @param int $count How many checks ran.
+	 */
+	private function none_needs_fixing( int $count ): string {
+		if ( 0 === $count ) {
+			return __( 'No checks ran', 'performant-launch-checklist' );
+		}
+
+		$word = $this->count_word( $count );
+		/* translators: %s: how many checks ran, in words (one to twenty) or digits. */
+		return sprintf( _n( 'None of the %s check needs fixing', 'None of the %s checks needs fixing', $count, 'performant-launch-checklist' ), $word );
+	}
+
+	/**
+	 * One to twenty in words, each its own translatable string; digits above twenty.
+	 *
+	 * @param int $count How many checks ran.
+	 */
+	private function count_word( int $count ): string {
+		$words = array(
+			1  => __( 'one', 'performant-launch-checklist' ),
+			2  => __( 'two', 'performant-launch-checklist' ),
+			3  => __( 'three', 'performant-launch-checklist' ),
+			4  => __( 'four', 'performant-launch-checklist' ),
+			5  => __( 'five', 'performant-launch-checklist' ),
+			6  => __( 'six', 'performant-launch-checklist' ),
+			7  => __( 'seven', 'performant-launch-checklist' ),
+			8  => __( 'eight', 'performant-launch-checklist' ),
+			9  => __( 'nine', 'performant-launch-checklist' ),
+			10 => __( 'ten', 'performant-launch-checklist' ),
+			11 => __( 'eleven', 'performant-launch-checklist' ),
+			12 => __( 'twelve', 'performant-launch-checklist' ),
+			13 => __( 'thirteen', 'performant-launch-checklist' ),
+			14 => __( 'fourteen', 'performant-launch-checklist' ),
+			15 => __( 'fifteen', 'performant-launch-checklist' ),
+			16 => __( 'sixteen', 'performant-launch-checklist' ),
+			17 => __( 'seventeen', 'performant-launch-checklist' ),
+			18 => __( 'eighteen', 'performant-launch-checklist' ),
+			19 => __( 'nineteen', 'performant-launch-checklist' ),
+			20 => __( 'twenty', 'performant-launch-checklist' ),
+		);
+
+		return $words[ $count ] ?? (string) $count;
 	}
 
 	/**

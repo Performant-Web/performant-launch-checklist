@@ -14,6 +14,8 @@ use Performant\LaunchChecklist\Result;
 use Performant\LaunchChecklist\Tests\Lab\LaunchSite;
 use WP_UnitTestCase;
 
+require_once __DIR__ . '/FakeCheck.php';
+
 /**
  * The logic behind `wp performant-launch check`.
  */
@@ -56,6 +58,34 @@ class CliTest extends WP_UnitTestCase {
 			$this->assertSame( array( 'id', 'label', 'state', 'cause' ), array_keys( $row ) );
 			$this->assertNotSame( '', $row['label'] );
 		}
+	}
+
+	public function test_an_added_check_is_a_row_after_the_ten_and_can_fail_the_exit_code() {
+		$ten = ( new Registry() )->ids();
+		add_filter(
+			'perflaunch_checks',
+			static function ( array $checks ): array {
+				$checks[] = new FakeCheck( 'added', Result::fix( 'Added needs a fix.' ) );
+				return $checks;
+			}
+		);
+		$results = ( new Registry() )->run( LaunchSite::env( 'production' ), new Ignored() );
+		$rows    = ( new Cli() )->report( $results );
+
+		$this->assertCount( 11, $rows );
+		$this->assertSame( array_merge( $ten, array( 'added' ) ), array_column( $rows, 'id' ) );
+		$this->assertSame( 1, ( new Cli() )->exit_code( $results ) );
+	}
+
+	public function test_an_added_passing_check_keeps_exit_zero() {
+		$results = array();
+		foreach ( ( new Registry() )->ids() as $id ) {
+			$results[ $id ] = Result::pass();
+		}
+		$results['added'] = Result::pass();
+
+		$this->assertCount( 11, ( new Cli() )->report( $results ) );
+		$this->assertSame( 0, ( new Cli() )->exit_code( $results ) );
 	}
 
 	public function test_no_request_is_made() {

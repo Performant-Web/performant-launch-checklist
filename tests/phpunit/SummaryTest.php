@@ -67,9 +67,55 @@ class SummaryTest extends WP_UnitTestCase {
 		$this->assertSame( 'c10', array_key_last( $summary->sorted( $results ) ) );
 	}
 
-	public function test_the_line_does_not_say_ten_when_the_count_changed() {
-		$results = array_slice( $this->ten(), 0, 9 );
+	/**
+	 * Builds $count passing results.
+	 *
+	 * @param int $count How many.
+	 * @return array<string, Result>
+	 */
+	private function passing( int $count ): array {
+		$results = array();
+		foreach ( range( 1, $count ) as $n ) {
+			$results[ "c$n" ] = Result::pass();
+		}
+		return $results;
+	}
 
-		$this->assertSame( 'None of the checks needs fixing', ( new Summary() )->headline( $results ) );
+	public function test_the_count_is_said_in_words_up_to_twenty() {
+		$summary = new Summary();
+
+		$this->assertSame( 'None of the nine checks needs fixing', $summary->headline( $this->passing( 9 ) ) );
+		$this->assertSame( 'None of the eleven checks needs fixing', $summary->headline( $this->passing( 11 ) ) );
+		$this->assertSame( 'None of the twenty checks needs fixing', $summary->headline( $this->passing( 20 ) ) );
+	}
+
+	public function test_the_count_is_digits_above_twenty() {
+		$this->assertSame( 'None of the 21 checks needs fixing', ( new Summary() )->headline( $this->passing( 21 ) ) );
+	}
+
+	public function test_one_check_uses_the_singular_form() {
+		$this->assertSame( 'None of the one check needs fixing', ( new Summary() )->headline( $this->passing( 1 ) ) );
+	}
+
+	public function test_eleven_with_one_not_checked_still_says_eleven() {
+		$results        = $this->passing( 10 );
+		$results['c11'] = Result::not_checked( 'x' );
+
+		$this->assertSame( 'None of the eleven checks needs fixing', ( new Summary() )->headline( $results ) );
+	}
+
+	public function test_two_fixes_among_eleven_say_digits_for_fixes() {
+		$results       = $this->passing( 11 );
+		$results['c1'] = Result::fix( 'a' );
+		$results['c2'] = Result::fix( 'b' );
+
+		$this->assertSame( '2 things to fix', ( new Summary() )->headline( $results ) );
+	}
+
+	public function test_no_checks_ran_says_so_and_keeps_the_note() {
+		$summary = new Summary();
+
+		$this->assertSame( 'No checks ran', $summary->headline( array() ) );
+		$this->assertSame( 'This list is not everything', $summary->note( array() ) );
 	}
 }
