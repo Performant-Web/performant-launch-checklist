@@ -51,6 +51,59 @@ Yes. Run `wp performant-launch check` in WP-CLI. It prints one row per check.
 
 The command only reads the checks. It does not change anything on the site and does not send any request.
 
+= Can I add my own check? =
+
+Yes. A check is a PHP class that implements `Performant\LaunchChecklist\Check`. Add it with the `perflaunch_checks` filter.
+
+* `id()` returns a short, stable id. Use lowercase letters, digits, dashes and underscores. Any other id is dropped.
+* `label()` returns the name shown on the screen.
+* `run( Environment $env )` looks at the site and returns a `Result`. It should only read, never change anything or send a request.
+
+A `Result` is one of these:
+
+* `Result::pass()`: all is well.
+* `Result::fix( $cause, $link, $link_label )`: something to fix before launch. The link is optional.
+* `Result::expected( $cause )`: not a fix, because of the environment.
+* `Result::not_checked( $cause )`: the check could not look.
+
+Here is a short example:
+
+```
+add_filter( 'perflaunch_checks', function ( array $checks ): array {
+	$checks[] = new My_Cache_Check();
+	return $checks;
+} );
+
+final class My_Cache_Check implements \Performant\LaunchChecklist\Check {
+	public function id(): string {
+		return 'my-cache';
+	}
+
+	public function label(): string {
+		return 'Cache is warmed';
+	}
+
+	public function run( \Performant\LaunchChecklist\Environment $env ): \Performant\LaunchChecklist\Result {
+		if ( get_option( 'my_cache_warmed' ) ) {
+			return \Performant\LaunchChecklist\Result::pass();
+		}
+
+		return \Performant\LaunchChecklist\Result::fix(
+			'The cache has not been warmed yet.',
+			admin_url( 'options-general.php?page=my-cache' ),
+			'Warm the cache'
+		);
+	}
+}
+```
+
+Some rules to know:
+
+* The built-in checks come first. If two checks share an id, the earlier one is used and the other is not shown, so an added check cannot replace a built-in one.
+* A fix link is shown only when it points to an admin page of this site. Added checks have no "Learn more" link.
+* A check that throws an error, or returns something other than a `Result`, is shown as "Could not check". The other checks still show.
+* An added check can be ignored like the others. If its plugin is removed, the ignored id stays stored, and it applies again when the check returns.
+
 == Changelog ==
 
 = 0.1.0 =
