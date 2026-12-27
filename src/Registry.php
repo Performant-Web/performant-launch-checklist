@@ -1,6 +1,6 @@
 <?php
 /**
- * The ten checks, in order, run once each (SPEC §9, "Order of the answer").
+ * The built-in checks, in order, run once each (SPEC §9, "Order of the answer").
  *
  * @package Performant\LaunchChecklist
  */
@@ -17,6 +17,7 @@ use Performant\LaunchChecklist\Checks\Permalinks;
 use Performant\LaunchChecklist\Checks\SampleContent;
 use Performant\LaunchChecklist\Checks\SiteIcon;
 use Performant\LaunchChecklist\Checks\Tagline;
+use Performant\LaunchChecklist\Checks\WooComingSoon;
 
 /**
  * Knows the checks and runs them. A check that throws becomes "Could not check", so one
@@ -38,6 +39,7 @@ final class Registry {
 		DefaultCategory::class,
 		DebugDisplay::class,
 		Maintenance::class,
+		WooComingSoon::class,
 	);
 
 	/**
@@ -89,7 +91,7 @@ final class Registry {
 	}
 
 	/**
-	 * The ten built-ins, freshly built, in SPEC §7 order.
+	 * The built-ins, freshly built, in SPEC §7 order.
 	 *
 	 * @return Check[]
 	 */

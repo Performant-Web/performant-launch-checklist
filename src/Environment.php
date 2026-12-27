@@ -19,9 +19,10 @@ final class Environment {
 	 * Which environment types make a check's finding expected.
 	 */
 	private const EXPECTED = array(
-		'noindex'       => array( 'staging', 'local', 'development' ),
-		'https'         => array( 'local', 'development' ),
-		'debug-display' => array( 'local', 'development' ),
+		'noindex'         => array( 'staging', 'local', 'development' ),
+		'https'           => array( 'local', 'development' ),
+		'debug-display'   => array( 'local', 'development' ),
+		'woo-coming-soon' => array( 'staging', 'local', 'development' ),
 	);
 
 	/**

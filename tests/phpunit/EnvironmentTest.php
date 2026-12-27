@@ -46,6 +46,13 @@ class EnvironmentTest extends WP_UnitTestCase {
 		$this->assertSame( $debug_display, $env->expects( 'debug-display' ) );
 	}
 
+	public function test_woo_coming_soon_is_expected_off_production() {
+		foreach ( array( 'staging', 'development', 'local' ) as $type ) {
+			$this->assertTrue( LaunchSite::env( $type )->expects( 'woo-coming-soon' ) );
+		}
+		$this->assertFalse( LaunchSite::env( 'production' )->expects( 'woo-coming-soon' ) );
+	}
+
 	public function test_every_other_check_is_never_expected() {
 		foreach ( array( 'production', 'staging', 'development', 'local' ) as $type ) {
 			$this->assertFalse( LaunchSite::env( $type )->expects( 'tagline' ) );

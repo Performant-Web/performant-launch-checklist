@@ -78,7 +78,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$tail = substr( $text, strpos( $text, "Checks:\n" ) + 8 );
 		$rows = explode( "\n", $tail );
 
-		$this->assertCount( 10, $rows );
+		$this->assertCount( 11, $rows );
 		$ids = array();
 		foreach ( $rows as $row ) {
 			$this->assertMatchesRegularExpression( '/^- [a-z-]+: [a-z_]+/', $row );
