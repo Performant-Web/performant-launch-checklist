@@ -12,8 +12,13 @@ use Performant\LaunchChecklist\Admin\Screen;
 use Performant\LaunchChecklist\Environment;
 use Performant\LaunchChecklist\Ignored;
 use Performant\LaunchChecklist\Registry;
+use Performant\LaunchChecklist\Result;
+use Performant\LaunchChecklist\Summary;
+use Performant\LaunchChecklist\Tests\FakeCheck;
 use WP_UnitTestCase;
 use WPDieException;
+
+require_once __DIR__ . '/../FakeCheck.php';
 
 /**
  * "Ignore this one" and "Stop ignoring".
@@ -37,7 +42,55 @@ class IgnoreActionTest extends WP_UnitTestCase {
 		$_POST    = array();
 		$_REQUEST = array();
 		$_GET     = array();
+		remove_all_filters( 'perflaunch_checks' );
 		parent::tear_down();
+	}
+
+	public function test_an_admin_can_ignore_a_check_added_through_the_filter() {
+		$this->add_extra_check();
+		$env    = new Environment( 'production' );
+		$before = ( new Summary() )->count_fixes( ( new Registry() )->run( $env, new Ignored() ) );
+
+		$this->as_role( 'administrator' );
+		$redirect = $this->post( IgnoreAction::IGNORE, 'extra', $this->nonce( IgnoreAction::IGNORE, 'extra' ) );
+
+		$this->assertSame( array( 'extra' ), ( new Ignored() )->all() );
+		$this->assertStringStartsWith( '303 ', $redirect );
+		$this->assertStringNotContainsString( 'perflaunch_msg=unknown', $redirect );
+
+		$results = ( new Registry() )->run( $env, new Ignored() );
+		$this->assertSame( Result::IGNORED, $results['extra']->state() );
+		$this->assertSame( $before - 1, ( new Summary() )->count_fixes( $results ) );
+	}
+
+	public function test_ignoring_an_unknown_id_stores_nothing_and_says_unknown() {
+		$this->as_role( 'administrator' );
+		$redirect = $this->post( IgnoreAction::IGNORE, 'extra', $this->nonce( IgnoreAction::IGNORE, 'extra' ) );
+
+		$this->assertSame( array(), ( new Ignored() )->all() );
+		$this->assertStringContainsString( 'perflaunch_msg=unknown', $redirect );
+	}
+
+	public function test_an_editor_posting_a_filter_added_id_gets_403_and_nothing_is_stored() {
+		$this->add_extra_check();
+		$this->as_role( 'editor' );
+		$this->assert_refused( IgnoreAction::IGNORE, 'extra', $this->nonce( IgnoreAction::IGNORE, 'extra' ) );
+	}
+
+	public function test_an_admin_without_a_nonce_posting_a_filter_added_id_gets_403() {
+		$this->add_extra_check();
+		$this->as_role( 'administrator' );
+		$this->assert_refused( IgnoreAction::IGNORE, 'extra', null );
+	}
+
+	private function add_extra_check(): void {
+		add_filter(
+			'perflaunch_checks',
+			static function ( array $checks ): array {
+				$checks[] = new FakeCheck( 'extra', Result::fix( 'Extra needs a fix.' ) );
+				return $checks;
+			}
+		);
 	}
 
 	public function test_an_admin_with_a_valid_nonce_ignores_noindex() {

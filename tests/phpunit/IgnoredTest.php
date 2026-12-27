@@ -7,9 +7,15 @@
 
 namespace Performant\LaunchChecklist\Tests;
 
+use Performant\LaunchChecklist\Environment;
 use Performant\LaunchChecklist\Ignored;
 use Performant\LaunchChecklist\Lifecycle;
+use Performant\LaunchChecklist\Registry;
+use Performant\LaunchChecklist\Result;
+use Performant\LaunchChecklist\Summary;
 use WP_UnitTestCase;
+
+require_once __DIR__ . '/FakeCheck.php';
 
 /**
  * Covers Ignored.
@@ -24,6 +30,11 @@ class IgnoredTest extends WP_UnitTestCase {
 	 * Returned by get_option() when the option is absent.
 	 */
 	private const MISSING = '__perflaunch_missing__';
+
+	public function tear_down() {
+		remove_all_filters( 'perflaunch_checks' );
+		parent::tear_down();
+	}
 
 	public function test_add_a_known_id_then_has_is_true() {
 		$ignored = new Ignored();
@@ -87,6 +98,38 @@ class IgnoredTest extends WP_UnitTestCase {
 		$ignored->remove( 'tagline' );
 
 		$this->assertSame( self::MISSING, get_option( self::OPTION, self::MISSING ) );
+	}
+
+	public function test_a_stale_id_has_no_row_is_not_counted_and_stays_stored() {
+		$env          = new Environment( 'production' );
+		$fixes_before = ( new Summary() )->count_fixes( ( new Registry() )->run( $env, new Ignored() ) );
+
+		$ignored = new Ignored();
+		$this->assertTrue( $ignored->add( 'gone', array( 'gone' ) ) );
+
+		$results = ( new Registry() )->run( $env, $ignored );
+		$this->assertArrayNotHasKey( 'gone', $results );
+		$this->assertSame( $fixes_before, ( new Summary() )->count_fixes( $results ) );
+
+		$ignored->add( 'tagline', self::KNOWN );
+		$ignored->remove( 'tagline' );
+		$this->assertSame( array( 'gone' ), $ignored->all() );
+	}
+
+	public function test_a_stale_id_reads_ignored_once_the_check_is_registered_again() {
+		( new Ignored() )->add( 'gone', array( 'gone' ) );
+		add_filter(
+			'perflaunch_checks',
+			static function ( array $checks ): array {
+				$checks[] = new FakeCheck( 'gone', Result::fix( 'Gone needs a fix.' ) );
+				return $checks;
+			}
+		);
+
+		$results = ( new Registry() )->run( new Environment( 'production' ), new Ignored() );
+
+		$this->assertSame( Result::IGNORED, $results['gone']->state() );
+		remove_all_filters( 'perflaunch_checks' );
 	}
 
 	public function test_the_list_survives_deactivation_and_activation() {
