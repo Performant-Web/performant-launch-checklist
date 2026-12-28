@@ -264,8 +264,8 @@ Row 136 again: the checks above read settings, so they cannot see what a visitor
 | `src/Registry`, `src/Admin/IgnoreAction`, `src/Summary`, `src/Cli`, `src/Environment` (changed) | 7, 8 | administrator, editor (denied), shell |
 
 ### v0.3 components (written 2026-12-28, DECISIONS row 136)
-- **New components** (one class per file; §9's list stays): `VisitorCheck` (fetches one of the site's own pages with `wp_remote_get()` and returns its status, noindex and mixed-content answers; refuses any address that does not start with `home_url()`), `VisitorPage` (reads one fetched answer: status, robots meta and `X-Robots-Tag`, `http://` resource addresses; no request of its own, so it is unit-tested on fixed HTML), `VisitorResult` (the stored last result: reads and writes `perflaunch_visitor_check`), `Admin\VisitorCheckAction` (the Check and pick-pages form posts: nonce, `manage_options`, at most 5 published ids). The Dashboard notice's own components are named in its build issue.
-- **Changed components:** `Admin\Screen` shows the "What a visitor sees" section from `VisitorResult` and sends nothing; `Lifecycle` removes `perflaunch_visitor_check` on uninstall unless "keep data" is ticked.
+- **New components** (one class per file; §9's list stays): `VisitorCheck` (fetches one of the site's own pages with `wp_remote_get()` and returns its status, noindex and mixed-content answers; refuses any address that does not start with `home_url()`), `VisitorPage` (reads one fetched answer: status, robots meta and `X-Robots-Tag`, `http://` resource addresses; no request of its own, so it is unit-tested on fixed HTML), `VisitorResult` (the stored last result: reads and writes `perflaunch_visitor_check`), `Admin\VisitorCheckAction` (the Check and pick-pages form posts: nonce, `manage_options`, at most 5 published ids), `Admin\VisitorSection` (prints the "What a visitor sees" section for `Screen`, so `Screen` stays under 300 lines). The Dashboard notice's own components are named in its build issue.
+- **Changed components:** `Admin\Screen` shows the "What a visitor sees" section (through `Admin\VisitorSection`) from `VisitorResult` and sends nothing; `Lifecycle` removes `perflaunch_visitor_check` on uninstall unless "keep data" is ticked.
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
@@ -276,6 +276,7 @@ Row 136 again: the checks above read settings, so they cannot see what a visitor
 | --- | --- | --- |
 | `src/VisitorCheck`, `src/VisitorPage`, `src/VisitorResult` | 9 | administrator |
 | `src/Admin/VisitorCheckAction` | 9 | administrator, editor (denied) |
+| `src/Admin/VisitorSection` | 9 | administrator |
 | `src/Admin/Screen`, `src/Lifecycle` (changed) | 9 | administrator |
 
 ## 10. Performance budget
