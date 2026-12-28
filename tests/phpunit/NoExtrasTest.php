@@ -23,7 +23,7 @@ class NoExtrasTest extends WP_UnitTestCase {
 	/**
 	 * Hooks that show an admin notice, bar item, widget or Site Health test.
 	 */
-	private const NAG_HOOKS = array( 'admin_notices', 'all_admin_notices', 'network_admin_notices', 'admin_bar_menu', 'wp_dashboard_setup', 'site_status_tests' );
+	private const NAG_HOOKS = array( 'all_admin_notices', 'network_admin_notices', 'admin_bar_menu', 'wp_dashboard_setup', 'site_status_tests' );
 
 	/**
 	 * Hooks that run on a front-end page.
@@ -80,6 +80,26 @@ class NoExtrasTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_next_scheduled( 'perflaunch_cron' ) );
 	}
 
+	public function test_one_admin_notices_callback_of_ours_and_only_after_load_index() {
+		global $wp_filter;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		remove_all_actions( 'admin_notices' );
+
+		$count = function () use ( &$wp_filter ): int {
+			$n = 0;
+			foreach ( isset( $wp_filter['admin_notices'] ) ? $wp_filter['admin_notices']->callbacks : array() as $entries ) {
+				foreach ( $entries as $entry ) {
+					$n += $this->is_ours( $entry['function'] ) ? 1 : 0;
+				}
+			}
+			return $n;
+		};
+
+		$this->assertSame( 0, $count() );
+		do_action( 'load-index.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$this->assertSame( 1, $count() );
+	}
+
 	public function test_no_callbacks_of_ours_on_the_front_end() {
 		wp_set_current_user( 0 );
 		set_current_screen( 'front' );
@@ -89,7 +109,7 @@ class NoExtrasTest extends WP_UnitTestCase {
 		$booted->setValue( null, false );
 		Plugin::boot();
 
-		$this->assert_no_callbacks_of_ours_on( array_merge( self::NAG_HOOKS, self::FRONT_HOOKS ) );
+		$this->assert_no_callbacks_of_ours_on( array_merge( self::NAG_HOOKS, self::FRONT_HOOKS, array( 'admin_notices' ) ) );
 		$this->assertFalse( wp_next_scheduled( 'perflaunch_cron' ) );
 	}
 
