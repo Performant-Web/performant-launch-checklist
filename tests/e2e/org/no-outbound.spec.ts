@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { outboundLogger, outboundRequests, runDueCron } from '../utils/debug-log';
+import { outboundLogger, outboundRequests, runDueCron, wpCli } from '../utils/debug-log';
 import { mainFlow, setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, no-outbound (QUALITY §3, SPEC §13 "No outside connections"): with
@@ -25,6 +25,7 @@ test.describe( 'Org pain suite: no outbound requests', () => {
 
 	test.afterAll( async ( { requestUtils } ) => {
 		outboundLogger( 'off' );
+		wpCli( 'option delete perflaunch_visitor_check' );
 		await setPluginStatus( requestUtils, 'active' );
 		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/posts/${ postId }`, params: { force: true } } );
 		await requestUtils.deleteAllPages();
@@ -42,6 +43,24 @@ test.describe( 'Org pain suite: no outbound requests', () => {
 		console.table( requests.map( ( request ) => ( { url: request.url, loopback: request.loopback } ) ) );
 		const ours = requests.filter( ( request ) => ! request.loopback && request.callers.some( ( file ) => file.startsWith( OURS ) ) );
 		expect( ours, 'outbound requests made from our files (SPEC §13)' ).toEqual( [] );
+	} );
+
+	test( 'pressing Check sends requests to the site\'s own host only (SPEC §6.2, flow 9)', async ( { admin, page, requestUtils, baseURL } ) => {
+		const site = new URL( baseURL ?? 'http://localhost' ).host;
+		await setPluginStatus( requestUtils, 'active' );
+		await admin.visitAdminPage( 'tools.php', 'page=performant-launch-checklist' );
+
+		// Loopbacks to the site itself are allowed after Check; any other host fails the spec.
+		outboundRequests();
+		await page.locator( '#perflaunch-visitor-check' ).click();
+		await expect( page.locator( 'p', { hasText: /^Last checked:/ } ) ).toBeVisible( { timeout: 60_000 } );
+
+		const requests = outboundRequests();
+		console.table( requests.map( ( request ) => ( { url: request.url, loopback: request.loopback } ) ) );
+		expect(
+			requests.filter( ( request ) => new URL( request.url ).host !== site ),
+			'requests made by pressing Check, to a host other than the site\'s own'
+		).toEqual( [] );
 	} );
 
 	test( 'front-end pages ask no other host than they do without us', async ( { browser, requestUtils, baseURL } ) => {
