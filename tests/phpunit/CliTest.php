@@ -48,7 +48,7 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertSame( 0, ( new Cli() )->exit_code( array( 'noindex' => $results['noindex'] ) ) );
 	}
 
-	public function test_report_has_ten_rows_in_registry_order() {
+	public function test_report_has_a_row_per_check_in_registry_order() {
 		$results = ( new Registry() )->run( LaunchSite::env( 'production' ), new Ignored() );
 		$rows    = ( new Cli() )->report( $results );
 
@@ -60,7 +60,7 @@ class CliTest extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_an_added_check_is_a_row_after_the_ten_and_can_fail_the_exit_code() {
+	public function test_an_added_check_is_a_row_after_the_built_ins_and_can_fail_the_exit_code() {
 		$ten = ( new Registry() )->ids();
 		add_filter(
 			'perflaunch_checks',
