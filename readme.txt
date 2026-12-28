@@ -120,15 +120,22 @@ Some rules to know:
 * A check that throws an error, or returns something other than a `Result`, is shown as "Could not check". The other checks still show.
 * An added check can be ignored like the others. If its plugin is removed, the ignored id stays stored, and it applies again when the check returns.
 
+== Screenshots ==
+
+1. Tools → Launch Checklist: the checklist screen, with its top line saying how many things need fixing.
+2. A check that needs a fix, with its cause and a link to the setting that fixes it.
+3. A check you chose to ignore, marked "Ignored", with "Stop ignoring" beside it.
+
 == Changelog ==
 
 = 0.1.0 =
 * First release.
-* Eleven checks on Tools → Launch Checklist: search engines, site address, tagline, site icon, sample content, admin email, permalinks, default category, error display, Performant Maintenance Mode and WooCommerce Coming soon. Each row says Pass, Fix, Expected, Ignored, Not checked or Could not check, and each fix has a one-line cause and a link to the setting.
-* The top line says how many checks ran, in words (for example "None of the eleven checks needs fixing"), and how many things need fixing when some do.
-* "Ignore this one" on a row that needs fixing, is expected or could not be checked, and "Stop ignoring" to bring it back. Kept per site; administrators only.
-* Environment awareness, from WordPress's environment type: on staging, development and local sites, the search engines and WooCommerce Coming soon checks show as expected instead of fix; on development and local sites, the site address and error display checks do too.
-* WP-CLI command `wp performant-launch check`: one row per check, exit code 1 when something needs fixing, and `--format=json`.
-* Copy diagnostics block for support requests. It holds no email address and no full web address.
-* Other plugins can add checks with the `perflaunch_checks` filter.
-* "Keep the ignore list when this plugin is deleted" checkbox on Tools → Launch Checklist. Unticked by default, so deleting the plugin removes everything; on multisite each site decides for itself.
+* Tools → Launch Checklist shows eleven checks, each with a state (Pass, Fix, Expected, Ignored, Not checked or Could not check) and, for a fix, a one-line cause and a link to the setting.
+* The top line says how many things need fixing, or how many checks ran when none does, followed by a reminder that the list is not everything.
+* "Ignore this one" keeps a check out of the count for a choice you made on purpose; "Stop ignoring" brings it back. Only administrators can do this, and each site keeps its own list.
+* On staging, development and local sites, WordPress's environment type decides which results count as expected rather than fix.
+* Tools → Launch Checklist has a Copy diagnostics block for support requests. It holds no email address and no full web address.
+* WP-CLI: `wp performant-launch check` prints one line per check and exits with 1 when something needs fixing.
+* Tools → Launch Checklist has a "Keep the ignore list when this plugin is deleted" checkbox. It is unticked by default.
+
+Rollback: 0.1.0 is the first release, so there is no earlier version to roll back to. To remove the plugin, deactivate it and then delete it. Deleting removes the ignore list and the keep-data choice on each site, unless that site ticked "Keep the ignore list when this plugin is deleted"; on multisite each site decides for itself. Deactivating removes nothing.
