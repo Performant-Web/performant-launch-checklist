@@ -71,8 +71,8 @@ Chosen from the research's searches ("launch checklist", "go live checklist", "s
 ## 6. Must never
 1. **Fix anything itself.** It reads and links to the setting. No check writes an option, post or file. Test: a run leaves every option except `perflaunch_ignored` and every post unchanged.
 2. **Send a request off site, or to the site itself.** Every check reads WordPress's own options, constants and posts. No HTTP call, no page fetch.
-3. **Add anything outside its own screen.** No admin notice, admin-bar item, dashboard widget or Site Health test, not even after activation (design guidance 6).
-4. **Run on a normal page load.** Checks run only when the screen is opened or the CLI command is run; results are never stored.
+3. **Add anything outside its own screen.** No admin notice, admin-bar item, dashboard widget or Site Health test, not even after activation (design guidance 6). One named exception (v0.3, DECISIONS row 136, Mike 2026-12-28): the single Dashboard notice in "v0.3 scope" below, when a production site tells search engines to stay away. Nothing else is added anywhere.
+4. **Run on a normal page load.** Checks run only when the screen is opened or the CLI command is run; results are never stored. The v0.3 notice is not a check: it reads two values already loaded (`blog_public` and the environment type), only on the Dashboard screen, and never on the front end.
 5. **Say "ready" without saying what it looked at.** The line reads "None of the N checks needs fixing", N being the number of checks that ran (eleven in the first release), and "This list is not everything".
 6. **Raise an alarm for something the owner chose.** An ignored check never counts as a fix, and the choice is kept across updates.
 7. **Install, recommend or advertise another plugin.**
@@ -120,6 +120,26 @@ Written from every line of this file that says "later": the parity table of §4 
 | The top line and the CLI say how many checks ran, not "ten" | yes (F6; changes the v0.1 wording once check 11 exists) |
 
 **Not in v0.2, and not decided here:** a saved report, a re-check after updates and fixing for the owner. Each is listed under "Decisions for Mike" in the pull request that added this section; §7's "Not doing" stands until Mike decides. Checks of page content, speed, forms or email delivery stay out (they need a request, §6.2).
+
+### v0.3 scope (written 2026-12-28, DECISIONS row 136)
+
+Row 136 (Mike, 2026-12-28): "Plugin quality above all else. Notifications and external requests secondary." A live site that still tells search engines to stay away is the most damaging item on the list, and it shows only if the owner opens our screen. This is a v0.3 item, so the first release (0.1.0) is not held up. It is the one exception to §6.3.
+
+| # | Item (id) | Shown when | Link to |
+| --- | --- | --- | --- |
+| n/a | Dashboard search-engines notice (`dashboard-noindex`) | the Dashboard screen (`index.php`) is open, `wp_get_environment_type()` is `production`, `blog_public` is `0`, the user can `manage_options`, and the user has not dismissed it in the last 30 days | Our screen |
+
+- **What it says:** that the site is asking search engines to stay away, what to change (Settings → Reading, "Discourage search engines from indexing this site") and a link to our screen. Plain words, no alarm styling beyond a standard warning notice.
+- **Where:** the Dashboard only. Never on another admin screen, the front end, the network admin, or in the admin bar, a widget or Site Health.
+- **Never on staging or development**, where the setting is expected (§6.6). An environment type WordPress reports as production by default counts as production.
+- **Dismissible for 30 days per user.** The dismissal is stored as user meta `perflaunch_dismissed_noindex_notice` (a timestamp), written only by the user's own click, with a nonce and capability check. The notice shows again after 30 days if the setting is still on. It is removed on uninstall (§14).
+- **No request, nothing fixed:** it reads options and links, like every check (§6.1, §6.2). If the owner has ignored check 1 (§6.6), the notice does not show.
+
+| Capability | In v0.3 |
+| --- | --- |
+| One Dashboard notice under the conditions above | yes |
+| Dismiss for 30 days, per user | yes |
+| A setting to turn the notice off | no (dismissing is enough) |
 
 ## 8. User flows and acceptance criteria
 1. **Run the checklist (F1, F2)**
@@ -247,7 +267,8 @@ Written from every line of this file that says "later": the parity table of §4 
 | Flow 6 | `tests/phpunit/ErrorIsolationTest.php`, `tests/e2e/capability.spec.ts` | One failing check does not hide the others; editor is refused |
 | §6.1 | `tests/phpunit/ReadOnlyTest.php` | Options (except ours) and posts identical before and after a run |
 | §6.2 | `tests/phpunit/NoRequestsTest.php` | `pre_http_request` is never reached |
-| §6.3, §6.4, §6.7 | `tests/phpunit/NoExtrasTest.php` | No `admin_notices`, admin-bar, dashboard-widget, Site Health or cron hook is added by us; no link out of the screen except Learn more and support |
+| §6.3, §6.4, §6.7 | `tests/phpunit/NoExtrasTest.php` | Apart from the v0.3 Dashboard notice, no `admin_notices`, admin-bar, dashboard-widget, Site Health or cron hook is added by us; no link out of the screen except Learn more and support |
+| §6.3 exception (v0.3) | `tests/phpunit/DashboardNoticeTest.php`, `tests/e2e/dashboard-notice.spec.ts` | Shown on the Dashboard only, on production with `blog_public` 0, to `manage_options` users; not on staging, development, other screens or the front end; not when check 1 is ignored; dismiss lasts 30 days per user and is refused without nonce or capability; it shows again after 30 days |
 | §6.4 | the front-end query budget in `bin/check` | +0 |
 | Flow 7 (v0.2) | `tests/phpunit/Checks/WooComingSoonTest.php`, `tests/phpunit/EnvironmentTest.php`, `tests/phpunit/SummaryTest.php` | Each line of flow 7 holds, including the word for the count and "Not checked" without WooCommerce |
 | Flow 8 (v0.2) | `tests/phpunit/RegistryTest.php`, `tests/phpunit/IgnoredTest.php`, `tests/phpunit/ErrorIsolationTest.php`, `tests/e2e/custom-check.spec.ts` | Added checks show, count and ignore; unknown ids refused; stale ids kept; bad return values and repeated ids handled |
@@ -262,7 +283,7 @@ Edge cases to test: site language other than English (tagline and category); the
 - The Copy diagnostics block (C8) omits the admin email.
 
 ## 14. Install, upgrade, deactivate, uninstall
-Activation changes nothing for visitors and shows nothing. Deactivation loses nothing. Uninstall removes `perflaunch_ignored` and `perflaunch_keep_data` unless "keep data" is ticked; on multisite each site's own choice applies to that site. No upgrade path exists yet (first release).
+Activation changes nothing for visitors and shows nothing (the v0.3 Dashboard notice appears only when its conditions hold). Deactivation loses nothing. Uninstall removes `perflaunch_ignored`, `perflaunch_keep_data` and (from v0.3) the user meta `perflaunch_dismissed_noindex_notice` unless "keep data" is ticked; on multisite each site's own choice applies to that site. No upgrade path exists yet (first release).
 
 ## 15. Open questions
 1. Which of the ten checks WordPress's Site Health already covers, line by line. Does not change the plan: Site Health shows no per-check ignore and nothing about sample content (research, not checked). *(The developer, in the first issue; any overlap is noted in the readme.)*
