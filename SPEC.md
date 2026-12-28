@@ -7,7 +7,7 @@
 | Slug | `performant-launch-checklist` (free on WordPress.org: yes, checked 2026-12-25; recheck before the repo is created) |
 | Status | approved 2026-12-25 |
 | Category | site-health-performance |
-| Last updated | 2026-12-28 (release gate: readme, SPEC and rollback checked against main; v0.2 included) |
+| Last updated | 2026-12-28 (release gate: readme, SPEC and rollback checked against main; v0.2 included; v0.3 visitor check, DECISIONS row 136) |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-launch-checklist.md` |
 | Prefix | `perflaunch_` (options, hooks); namespace `Performant\LaunchChecklist`; CLI `wp performant-launch` |
@@ -70,9 +70,9 @@ Chosen from the research's searches ("launch checklist", "go live checklist", "s
 
 ## 6. Must never
 1. **Fix anything itself.** It reads and links to the setting. No check writes an option, post or file. Test: a run leaves every option except `perflaunch_ignored` and every post unchanged.
-2. **Send a request off site, or to the site itself.** Every check reads WordPress's own options, constants and posts. No HTTP call, no page fetch.
+2. **Never send a request off the site; requests to the site's own pages only when the owner runs the check.** Every check in the table of §7 reads WordPress's own options, constants and posts, with no HTTP call. The one exception (v0.3, DECISIONS row 136, Mike 2026-12-28) is the visitor check in "v0.3 scope": it fetches only the site's own `home_url()` pages, and only when the owner presses its Check button. Opening the screen, the CLI and every other code path send no request.
 3. **Add anything outside its own screen.** No admin notice, admin-bar item, dashboard widget or Site Health test, not even after activation (design guidance 6). One named exception (v0.3, DECISIONS row 136, Mike 2026-12-28): the single Dashboard notice in "v0.3 scope" below, when a production site tells search engines to stay away. Nothing else is added anywhere.
-4. **Run on a normal page load.** Checks run only when the screen is opened or the CLI command is run; results are never stored. The v0.3 notice is not a check: it reads two values already loaded (`blog_public` and the environment type), only on the Dashboard screen, and never on the front end.
+4. **Run on a normal page load.** Checks run only when the screen is opened or the CLI command is run; results are never stored (the v0.3 visitor check stores its last result only, see "v0.3 scope"). The v0.3 notice is not a check: it reads two values already loaded (`blog_public` and the environment type), only on the Dashboard screen, and never on the front end.
 5. **Say "ready" without saying what it looked at.** The line reads "None of the N checks needs fixing", N being the number of checks that ran (eleven in the first release), and "This list is not everything".
 6. **Raise an alarm for something the owner chose.** An ignored check never counts as a fix, and the choice is kept across updates.
 7. **Install, recommend or advertise another plugin.**
@@ -141,6 +141,28 @@ Row 136 (Mike, 2026-12-28): "Plugin quality above all else. Notifications and ex
 | Dismiss for 30 days, per user | yes |
 | A setting to turn the notice off | no (dismissing is enough) |
 
+#### Visitor check (v0.3, DECISIONS row 136)
+
+Row 136 again: the checks above read settings, so they cannot see what a visitor actually gets: a home page that errors, a page still marked noindex by a theme or SEO plugin (§11), or mixed content on an https site. The visitor check fetches the site's own pages, as a logged-out visitor, when the owner asks. It is the one exception to §6.2 and, for its stored result, to §6.4.
+
+| # | Item (id) | Fix when | Link to |
+| --- | --- | --- | --- |
+| n/a | What a visitor sees (`visitor-check`) | for a checked page: the answer is not a 2xx status after redirects, or the page says noindex (a robots meta tag or an `X-Robots-Tag` header containing `noindex`), or on an `https` home address the page loads a script, style, image, frame, media or form address that starts with `http://` (mixed content) | The page itself, and for noindex Settings → Reading or "set by a theme or plugin, not by WordPress's setting" |
+
+- **Which pages:** the home page (`home_url( '/' )`) and up to 5 published posts or pages the owner picks on our screen. A picked page is fetched only if its permalink starts with `home_url()`; anything else is skipped and said so. Nothing else is ever fetched.
+- **How:** `wp_remote_get()`, logged out (no cookies or auth headers sent), a 10-second timeout per page, one page after another, WordPress's default redirect handling. Only the status, headers and body of the answer are read; the body is not stored.
+- **When:** only when the owner presses "Check what a visitor sees" on our screen (a form post with a nonce and `manage_options`). Never on opening the screen, never in the CLI, never in the background, never on the front end.
+- **What is stored:** the last result only, in option `perflaunch_visitor_check`, not autoloaded: the time it ran and, per page, its post id (0 for the home page), status code, noindex found (yes or no) and mixed content found (yes or no). The picked page ids are stored in the same option. No page content, address of a resource, header value or personal data is stored. Removed on uninstall (§14).
+- **Showing it:** a section below the checks, "What a visitor sees", with the time of the last run, one line per page and its state, and the Check button. Opening the screen shows the stored result and sends nothing. Its result is not counted in the top line (F2), which stays about the checks that ran on load.
+- **Environment (§6.6):** noindex on a `local`, `development` or `staging` site reads "Expected", as check 1 does. A page that cannot be reached (timeout, loopback refused, TLS error) reads "Could not check" with WordPress's error message, and is not counted as a fix.
+
+| Capability | In v0.3 |
+| --- | --- |
+| Fetch the home page and up to 5 picked pages of the site's own, logged out, on the owner's press | yes |
+| Status, noindex and mixed content per page, stored as the last result | yes |
+| Run from the CLI, on a schedule, or after updates | no |
+| Fetch any address that is not one of the site's own pages | no (§6.2) |
+
 ## 8. User flows and acceptance criteria
 1. **Run the checklist (F1, F2)**
    - [ ] Given a fresh WordPress install, when an administrator opens Tools → Launch Checklist, then eleven rows show (check 11 reads "Not checked" without WooCommerce), each with a name, a state and, for a fix, a one-line cause and a link to the setting.
@@ -192,6 +214,17 @@ Row 136 (Mike, 2026-12-28): "Plugin quality above all else. Notifications and ex
    - [ ] Given an added check throws an error, or returns something that is not a `Result`, then its row reads "Could not check" and the other rows still show (flow 6).
    - [ ] Given an added check has the same id as an earlier one, then the earlier one is used and the added one is not shown; this is written in the developer docs, not on the screen.
    - [ ] Empty state: given no check is added, the screen is as in v0.1 plus check 11.
+9. **What a visitor sees (v0.3, DECISIONS row 136)**
+   - [ ] Given an administrator opens the screen, then no request is sent, and the section shows the last stored result or, if there is none, "Not checked yet" and the Check button.
+   - [ ] Given the owner presses "Check what a visitor sees", then the home page and each picked page are fetched once, logged out, with a 10-second timeout, and each line reads pass or fix with the cause.
+   - [ ] Given the home page answers 500 or 404, then it is a fix naming the status.
+   - [ ] Given a page has `<meta name="robots" content="noindex">` or an `X-Robots-Tag: noindex` header on a production site, then it is a fix that says whether WordPress's setting (check 1) or something else set it; on `local`, `development` or `staging` it reads "Expected".
+   - [ ] Given the home address is `https` and a page loads `http://` scripts, styles, images, frames or media, then it is a fix for mixed content; given the home address is `http`, mixed content is not checked.
+   - [ ] Given a picked page's permalink does not start with `home_url()`, then it is not fetched and its line says so.
+   - [ ] Given a page times out or the site refuses its own request, then its line reads "Could not check" with the cause, and the others still show.
+   - [ ] Given the owner picks a sixth page, then it is refused; given a page id that is not a published post or page, then it is not stored.
+   - [ ] Given a request to run the check or pick pages without the nonce, or without `manage_options`, then nothing is fetched or stored and the answer is 403.
+   - [ ] Only the time, the page ids, status codes and the two yes-or-no answers are stored; no body, header or address of a resource is.
 
 ## 9. Design
 - **Components** (CORE C8 and `Lifecycle` excluded): `Registry` (the list of checks, in order), `Result` (one check's answer: state, cause, link), `Environment` (reads `wp_get_environment_type()` and says which checks it changes), `Ignored` (the stored list), `Summary` (the top line from the results), `Checks\Noindex`, `Checks\Https`, `Checks\Tagline`, `Checks\SiteIcon`, `Checks\SampleContent`, `Checks\AdminEmail`, `Checks\Permalinks`, `Checks\DefaultCategory`, `Checks\DebugDisplay`, `Checks\Maintenance` (each one function and one test), `Admin\Screen`, `Admin\IgnoreAction`, `Admin\KeepDataAction` (the "keep data" checkbox), `Cli`.
@@ -230,6 +263,20 @@ Row 136 (Mike, 2026-12-28): "Plugin quality above all else. Notifications and ex
 | `src/Check` | 8 | administrator |
 | `src/Registry`, `src/Admin/IgnoreAction`, `src/Summary`, `src/Cli`, `src/Environment` (changed) | 7, 8 | administrator, editor (denied), shell |
 
+### v0.3 components (written 2026-12-28, DECISIONS row 136)
+- **New components** (one class per file; §9's list stays): `VisitorCheck` (fetches one of the site's own pages with `wp_remote_get()` and returns its status, noindex and mixed-content answers; refuses any address that does not start with `home_url()`), `VisitorPage` (reads one fetched answer: status, robots meta and `X-Robots-Tag`, `http://` resource addresses; no request of its own, so it is unit-tested on fixed HTML), `VisitorResult` (the stored last result: reads and writes `perflaunch_visitor_check`), `Admin\VisitorCheckAction` (the Check and pick-pages form posts: nonce, `manage_options`, at most 5 published ids). The Dashboard notice's own components are named in its build issue.
+- **Changed components:** `Admin\Screen` shows the "What a visitor sees" section from `VisitorResult` and sends nothing; `Lifecycle` removes `perflaunch_visitor_check` on uninstall unless "keep data" is ticked.
+
+| Setting / stored data | Where stored | Default | Removed on uninstall? |
+| --- | --- | --- | --- |
+| Visitor check: picked page ids and the last result (time; per page: id, status, noindex yes/no, mixed content yes/no) | option `perflaunch_visitor_check`, not autoloaded; per site | empty | yes, unless "keep data" |
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/VisitorCheck`, `src/VisitorPage`, `src/VisitorResult` | 9 | administrator |
+| `src/Admin/VisitorCheckAction` | 9 | administrator, editor (denied) |
+| `src/Admin/Screen`, `src/Lifecycle` (changed) | 9 | administrator |
+
 ## 10. Performance budget
 
 | Context | Budget | How measured |
@@ -247,9 +294,18 @@ Row 136 (Mike, 2026-12-28): "Plugin quality above all else. Notifications and ex
 | Our admin screen with check 11 | the v0.1 budget plus at most 1 query of our own (WooCommerce's option, if not already loaded) and no outside request; added checks' own time is recorded nightly, not budgeted | PHPUnit; nightly |
 | Background work | none | PHPUnit |
 
+**v0.3 budget (visitor check):**
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| Front-end page | +0 queries, 0 bytes of our code | PR gate |
+| Our admin screen, opened | the v0.2 budget plus at most 1 query of our own (`perflaunch_visitor_check`, not autoloaded) and no request of any kind | PHPUnit |
+| Pressing Check | at most 6 requests, all to `home_url()` pages, each with a 10-second timeout; at most 2 queries of our own (read and write the option) | PHPUnit |
+| The CLI command, background work | no request; none | PHPUnit |
+
 ## 11. Compatibility
 - Versions: `research/PRODUCTION_PROFILE.md` floors and matrix.
-- Runs alongside: any SEO plugin (check 1 reads WordPress's setting only; it does not read a page's noindex tag, so a plugin that overrides it is not seen: stated on the screen), Performant Maintenance Mode (check 10), caching and security plugins (we send no request).
+- Runs alongside: any SEO plugin (check 1 reads WordPress's setting only; it does not read a page's noindex tag, so a plugin that overrides it is not seen: stated on the screen), Performant Maintenance Mode (check 10), caching and security plugins (we send no request; from v0.3 the visitor check fetches the site's own pages only when the owner presses Check, and a security plugin or host that blocks loopback requests gives "Could not check", not a fix).
 - Multisite: supported per site, no network screen.
 - Block editor, classic editor, shortcodes, widgets: not used.
 - WooCommerce: not required. Check 11 reads WooCommerce's Coming soon options when WooCommerce is active, and never calls its code.
@@ -266,24 +322,29 @@ Row 136 (Mike, 2026-12-28): "Plugin quality above all else. Notifications and ex
 | Flow 5 | `tests/phpunit/CliTest.php` | Exit codes and JSON |
 | Flow 6 | `tests/phpunit/ErrorIsolationTest.php`, `tests/e2e/capability.spec.ts` | One failing check does not hide the others; editor is refused |
 | §6.1 | `tests/phpunit/ReadOnlyTest.php` | Options (except ours) and posts identical before and after a run |
-| §6.2 | `tests/phpunit/NoRequestsTest.php` | `pre_http_request` is never reached |
+| §6.2 | `tests/phpunit/NoRequestsTest.php` | `pre_http_request` is never reached by the checks, the screen or the CLI (still true in v0.3: only the visitor check's Check action may reach it) |
 | §6.3, §6.4, §6.7 | `tests/phpunit/NoExtrasTest.php` | Apart from the v0.3 Dashboard notice, no `admin_notices`, admin-bar, dashboard-widget, Site Health or cron hook is added by us; no link out of the screen except Learn more and support |
 | §6.3 exception (v0.3) | `tests/phpunit/DashboardNoticeTest.php`, `tests/e2e/dashboard-notice.spec.ts` | Shown on the Dashboard only, on production with `blog_public` 0, to `manage_options` users; not on staging, development, other screens or the front end; not when check 1 is ignored; dismiss lasts 30 days per user and is refused without nonce or capability; it shows again after 30 days |
 | §6.4 | the front-end query budget in `bin/check` | +0 |
 | Flow 7 (v0.2) | `tests/phpunit/Checks/WooComingSoonTest.php`, `tests/phpunit/EnvironmentTest.php`, `tests/phpunit/SummaryTest.php` | Each line of flow 7 holds, including the word for the count and "Not checked" without WooCommerce |
 | Flow 8 (v0.2) | `tests/phpunit/RegistryTest.php`, `tests/phpunit/IgnoredTest.php`, `tests/phpunit/ErrorIsolationTest.php`, `tests/e2e/custom-check.spec.ts` | Added checks show, count and ignore; unknown ids refused; stale ids kept; bad return values and repeated ids handled |
 | §6.1, §6.2 (v0.2) | `tests/phpunit/ReadOnlyTest.php`, `tests/phpunit/NoRequestsTest.php` | Both still hold with check 11 and a sample added check |
+| Flow 9 (v0.3), §6.2 exception | `tests/phpunit/VisitorPageTest.php` | On fixed answers: 2xx passes, 404 and 500 are fixes; robots meta and `X-Robots-Tag` noindex found, in any case and attribute order; `http://` script, style, image, frame and media addresses found on an https home, ignored on an http home, and plain `http://` links (`<a href>`) not counted |
+| Flow 9 (v0.3), §6.2 exception | `tests/phpunit/VisitorCheckTest.php` | With `pre_http_request` answering: only `home_url()` addresses are requested, at most 6, logged out (no cookie or authorization header), timeout 10; an address outside `home_url()` is never requested; a `WP_Error` gives "Could not check"; noindex is "Expected" on staging |
+| Flow 9 (v0.3) | `tests/phpunit/Admin/VisitorCheckActionTest.php`, `tests/phpunit/VisitorResultTest.php` | Nonce and capability refused with 403 and nothing fetched; a sixth page and unpublished ids refused; only the listed fields are stored; the option is not autoloaded and is removed on uninstall unless "keep data" |
+| Flow 9 (v0.3), §6.2, §6.4 | `tests/phpunit/NoRequestsTest.php`, `tests/e2e/visitor-check.spec.ts`, `tests/e2e/org/no-outbound.spec.ts` | Opening the screen and the CLI send no request; pressing Check sends requests only to the site's own address and none off site; the stored result shows after a reload without a new request |
 
 Edge cases to test: site language other than English (tagline and category); the sample post edited and then restored; a site in a subfolder; `WP_ENVIRONMENT_TYPE` set to an unknown word (WordPress falls back to production); an admin email in capitals; multisite with the plugin active on one site; right-to-left; keyboard only and axe in light and dark.
 
 ## 13. Privacy, security and outside connections
-- **Outside connections: none.** No check makes a request, including to the site itself.
+- **Outside connections: none.** No check makes a request. From v0.3 the visitor check requests the site's own `home_url()` pages, logged out, only when the owner presses Check (§6.2); nothing goes to any other address, and nothing about the site or its users leaves it.
+- **Visitor check data:** the requests carry no cookie, nonce or login, so they see what any visitor sees and carry no personal data. The stored result holds page ids, status codes and two yes-or-no answers, no personal data; no exporter or eraser needed. The fetched bodies and headers are read in memory and not stored or logged.
 - Personal data: the admin email is read and shown on the screen only to the administrator and is never stored or sent. The ignore list holds check ids, no personal data. No exporter or eraser needed.
 - The ignore action needs `manage_options` and a nonce, accepts only the registered check ids, and is a normal form post that works without JavaScript. All output is escaped; the cause text for check 6 shows the email through `esc_html`.
 - The Copy diagnostics block (C8) omits the admin email.
 
 ## 14. Install, upgrade, deactivate, uninstall
-Activation changes nothing for visitors and shows nothing (the v0.3 Dashboard notice appears only when its conditions hold). Deactivation loses nothing. Uninstall removes `perflaunch_ignored`, `perflaunch_keep_data` and (from v0.3) the user meta `perflaunch_dismissed_noindex_notice` unless "keep data" is ticked; on multisite each site's own choice applies to that site. No upgrade path exists yet (first release).
+Activation changes nothing for visitors and shows nothing (the v0.3 Dashboard notice appears only when its conditions hold). Deactivation loses nothing. Uninstall removes `perflaunch_ignored`, `perflaunch_keep_data` and (from v0.3) the user meta `perflaunch_dismissed_noindex_notice` and the option `perflaunch_visitor_check` unless "keep data" is ticked; on multisite each site's own choice applies to that site. No upgrade path exists yet (first release).
 
 ## 15. Open questions
 1. Which of the ten checks WordPress's Site Health already covers, line by line. Does not change the plan: Site Health shows no per-check ignore and nothing about sample content (research, not checked). *(The developer, in the first issue; any overlap is noted in the readme.)*
@@ -299,6 +360,8 @@ Activation changes nothing for visitors and shows nothing (the v0.3 Dashboard no
    3. **First version.** The option first appears in **9.3.0**, which adds `'no'` for existing shops ([wc-update-functions.php L2824–2825](https://github.com/woocommerce/woocommerce/blob/9.3.0/plugins/woocommerce/includes/wc-update-functions.php#L2824-L2825)) and for new shops ([class-wc-install.php L1001–1002](https://github.com/woocommerce/woocommerce/blob/9.3.0/plugins/woocommerce/includes/class-wc-install.php#L1001-L1002)). It is absent in 9.2.0 (checked in the two files above). Before it is saved, `get_option()` returns `false`, which `is_site_live()` treats as live. The new-shop default changed to `'yes'` for both options between 9.5.0 (no `'yes'` default found) and [9.6.0](https://github.com/woocommerce/woocommerce/blob/9.6.0/plugins/woocommerce/includes/class-wc-install.php), and is `'yes'` at 11.4.1 ([class-wc-install.php L1344–1347](https://github.com/woocommerce/woocommerce/blob/11.4.1/plugins/woocommerce/includes/class-wc-install.php#L1344-L1347)).
    4. **Settings tab (the fix link).** The link `admin.php?page=wc-settings&tab=site-visibility` opens WooCommerce's Site visibility tab. Its id is `site-visibility` ([class-wc-settings-site-visibility.php L26](https://github.com/woocommerce/woocommerce/blob/11.4.1/plugins/woocommerce/includes/admin/settings/class-wc-settings-site-visibility.php#L26)), registered in the settings page list ([class-wc-admin-settings.php L60](https://github.com/woocommerce/woocommerce/blob/11.4.1/plugins/woocommerce/includes/admin/class-wc-admin-settings.php#L60)). The registration is absent at 8.8.0 and present at 8.9.0 ([class-wc-admin-settings.php L61](https://github.com/woocommerce/woocommerce/blob/8.9.0/plugins/woocommerce/includes/admin/class-wc-admin-settings.php#L61)); versions between 8.8.0 and 8.9.0 were not read. Check 11's fix link is shown only when Coming soon is on, which needs 9.3.0 or later (§15.7.3), so the tab is present for every version that shows the link.
 8. *(v0.2)* Whether an added check's link may point outside our own admin pages. Written as: our own admin pages and the site's other admin pages only, so the §12 "no link out of the screen" test still holds. *(The developer.)*
+9. *(v0.3)* Visitor check on local sites with a self-signed certificate: whether to keep WordPress's default `sslverify` (the page reads "Could not check" with the TLS error) or turn it off for the site's own address on `local` and `development`. Written as WordPress's default. *(The developer, in the build issue.)*
+10. *(v0.3)* Six pages at 10 seconds each can exceed a host's PHP time limit. Written as: pages are fetched one after another and each finished page is shown; whether to stop early when time runs short is left to the build issue. *(The developer.)*
 
 ## 16. Sources
 - Plugin directory API, searches "launch checklist", "pre launch checklist", "go live checklist", "site launch", "search engine visibility discourage": https://api.wordpress.org/plugins/info/1.2/, 2026-12-25.
