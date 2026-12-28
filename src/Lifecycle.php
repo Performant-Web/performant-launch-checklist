@@ -16,9 +16,15 @@ final class Lifecycle {
 
 	/**
 	 * Every option the plugin writes. Not autoloaded; the first "Ignore this one" creates the ignore
-	 * list, and ticking "keep data" creates KEEP_DATA.
+	 * list, the visitor check stores its last result, and ticking "keep data" creates KEEP_DATA.
 	 */
-	private const OPTIONS = array( 'perflaunch_ignored', self::KEEP_DATA );
+	private const OPTIONS = array( 'perflaunch_ignored', 'perflaunch_visitor_check', self::KEEP_DATA );
+
+	/**
+	 * User meta: site id => when that user dismissed the Dashboard notice there. Kept as a literal,
+	 * not Admin\DashboardNotice::META_KEY, because uninstall.php loads only this file.
+	 */
+	private const DISMISSED_META = 'perflaunch_dismissed_noindex_notice';
 
 	/**
 	 * '1' when this site chose to keep its data on uninstall (Admin\KeepDataAction writes it).
@@ -73,6 +79,36 @@ final class Lifecycle {
 		}
 		foreach ( self::OPTIONS as $option ) {
 			delete_option( $option );
+		}
+		self::delete_dismissals();
+	}
+
+	/**
+	 * Removes the current site's entry from every user's dismissal meta. User meta is shared by the
+	 * network, so other sites' entries stay; a row left empty is deleted. Reads ids only, never
+	 * full user objects.
+	 */
+	private static function delete_dismissals(): void {
+		$site_id  = get_current_blog_id();
+		$user_ids = get_users(
+			array(
+				'blog_id'  => 0,
+				'fields'   => 'ID',
+				'meta_key' => self::DISMISSED_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- uninstall only, never a page load.
+			)
+		);
+		foreach ( array_map( 'intval', $user_ids ) as $user_id ) {
+			if ( $user_id < 1 ) {
+				continue;
+			}
+			$stored = get_user_meta( $user_id, self::DISMISSED_META, true );
+			$stored = is_array( $stored ) ? $stored : array();
+			unset( $stored[ $site_id ] );
+			if ( array() === $stored ) {
+				delete_user_meta( $user_id, self::DISMISSED_META );
+			} else {
+				update_user_meta( $user_id, self::DISMISSED_META, $stored );
+			}
 		}
 	}
 }

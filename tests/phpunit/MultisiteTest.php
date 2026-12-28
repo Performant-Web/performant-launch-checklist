@@ -13,6 +13,7 @@ use Performant\LaunchChecklist\Admin\IgnoreAction;
 use Performant\LaunchChecklist\Admin\Screen;
 use Performant\LaunchChecklist\Environment;
 use Performant\LaunchChecklist\Ignored;
+use Performant\LaunchChecklist\Lifecycle;
 use Performant\LaunchChecklist\Registry;
 use WP_UnitTestCase;
 
@@ -139,6 +140,35 @@ class MultisiteTest extends WP_UnitTestCase {
 
 		$this->assertTrue( $on_second );
 		$this->assertFalse( $on_first );
+	}
+
+	public function test_uninstall_removes_v03_stores_only_on_the_site_that_does_not_keep_data() {
+		$dismissed = 'perflaunch_dismissed_noindex_notice';
+		$both      = self::factory()->user->create();
+		$only_two  = self::factory()->user->create();
+		update_user_meta(
+			$both,
+			$dismissed,
+			array(
+				$this->first  => 100,
+				$this->second => 200,
+			)
+		);
+		update_user_meta( $only_two, $dismissed, array( $this->second => 200 ) );
+		$this->set_on( $this->first, 'perflaunch_visitor_check', array( 'checked' => 1 ) );
+		$this->set_on( $this->second, 'perflaunch_visitor_check', array( 'checked' => 2 ) );
+		$this->set_on( $this->first, 'perflaunch_keep_data', '1' );
+
+		Lifecycle::uninstall();
+
+		switch_to_blog( $this->first );
+		$this->assertSame( array( 'checked' => 1 ), get_option( 'perflaunch_visitor_check', 'missing' ) );
+		switch_to_blog( $this->second );
+		$this->assertSame( 'missing', get_option( 'perflaunch_visitor_check', 'missing' ) );
+		restore_current_blog();
+		restore_current_blog();
+		$this->assertSame( array( $this->first => 100 ), get_user_meta( $both, $dismissed, true ) );
+		$this->assertFalse( metadata_exists( 'user', $only_two, $dismissed ), 'A user dismissed only on site 2 keeps no row.' );
 	}
 
 	/**

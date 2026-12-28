@@ -19,6 +19,10 @@ class LifecycleTest extends WP_UnitTestCase {
 
 	private const KEEP = 'perflaunch_keep_data';
 
+	private const VISITOR_CHECK = 'perflaunch_visitor_check';
+
+	private const DISMISSED = 'perflaunch_dismissed_noindex_notice';
+
 	/**
 	 * Returned by get_option() when the option is absent (false is a real stored value elsewhere).
 	 */
@@ -108,6 +112,55 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( '1', $this->option_on( $first, self::KEEP ) );
 		$this->assertSame( self::MISSING, $this->option_on( $second, self::OPTION ) );
 		$this->assertSame( self::MISSING, $this->option_on( $second, self::KEEP ) );
+	}
+
+	public function test_uninstall_removes_the_visitor_check_and_every_users_dismissal() {
+		$users = $this->seed_v03_stores();
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( self::MISSING, get_option( self::VISITOR_CHECK, self::MISSING ) );
+		foreach ( $users as $user ) {
+			$this->assertFalse( metadata_exists( 'user', $user, self::DISMISSED ), 'A user still has a dismissal row.' );
+		}
+	}
+
+	public function test_uninstall_with_keep_data_keeps_the_visitor_check_and_the_dismissals() {
+		$users = $this->seed_v03_stores();
+		update_option( self::KEEP, '1', false );
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( array( 'checked' => 1 ), get_option( self::VISITOR_CHECK, self::MISSING ) );
+		foreach ( $users as $user ) {
+			$this->assertSame( array( get_current_blog_id() => 1700000000 ), get_user_meta( $user, self::DISMISSED, true ) );
+		}
+	}
+
+	public function test_deactivation_keeps_the_visitor_check_and_the_dismissals() {
+		$users = $this->seed_v03_stores();
+
+		Lifecycle::deactivate();
+
+		$this->assertSame( array( 'checked' => 1 ), get_option( self::VISITOR_CHECK, self::MISSING ) );
+		foreach ( $users as $user ) {
+			$this->assertSame( array( get_current_blog_id() => 1700000000 ), get_user_meta( $user, self::DISMISSED, true ) );
+		}
+	}
+
+	/**
+	 * Seeds the v0.3 stores directly: the visitor check option and two users' dismissals of this site.
+	 *
+	 * @return int[] The users' ids.
+	 */
+	private function seed_v03_stores(): array {
+		update_option( self::VISITOR_CHECK, array( 'checked' => 1 ), false );
+		$users = self::factory()->user->create_many( 2 );
+		foreach ( $users as $user ) {
+			update_user_meta( $user, self::DISMISSED, array( get_current_blog_id() => 1700000000 ) );
+		}
+
+		return $users;
 	}
 
 	/**
