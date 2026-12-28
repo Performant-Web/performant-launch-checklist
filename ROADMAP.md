@@ -11,6 +11,6 @@
 4. Read what WooCommerce stores (SPEC §15.7), then `Checks\WooComingSoon` and its `Environment` rule (F6, flow 7).  §15.7 is answered.
 5. The e2e spec for an added check, and the §6 tests rerun with v0.2.
 
-**v0.3 (after the first release):** one Dashboard notice when a production site discourages search engines (SPEC §7 "v0.3 scope", DECISIONS row 136), the single named exception to §6.3. The planner files the build issues once the SPEC change merges.
+**v0.3 (after the first release):** one Dashboard notice when a production site discourages search engines (SPEC §7 "v0.3 scope", DECISIONS row 136), the single named exception to §6.3; and the visitor check (SPEC §7 "v0.3 scope", flow 9, DECISIONS row 136): the home page and up to 5 picked pages of the site's own, fetched logged out only when the owner presses Check, for status, noindex and mixed content, the single named exception to §6.2. The planner files the build issues once each SPEC change merges.
 
 **Next:** feedback from the first users, then the decisions Mike makes on the items SPEC lists as not in the first release, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
