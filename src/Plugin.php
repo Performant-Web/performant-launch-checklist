@@ -58,6 +58,20 @@ final class Plugin {
 			}
 		);
 
+		// The Dashboard notice (SPEC §7): its hook is added only once the Dashboard loads.
+		add_action(
+			'load-index.php',
+			static function (): void {
+				( new Admin\DashboardNotice() )->register();
+			}
+		);
+		add_action(
+			'admin_post_perflaunch_dismiss_noindex_notice',
+			static function (): void {
+				( new Admin\DismissNoticeAction() )->handle();
+			}
+		);
+
 		// Only under WP-CLI, so nothing loads on a page request (SPEC §6.4).
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'performant-launch', Cli::class );
