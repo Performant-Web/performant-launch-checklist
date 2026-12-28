@@ -7,13 +7,13 @@
 | Slug | `performant-launch-checklist` (free on WordPress.org: yes, checked 2026-12-25; recheck before the repo is created) |
 | Status | approved 2026-12-25 |
 | Category | site-health-performance |
-| Last updated | 2026-12-26 (v0.2 added) |
+| Last updated | 2026-12-28 (release gate: readme, SPEC and rollback checked against main; v0.2 included) |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-launch-checklist.md` |
 | Prefix | `perflaunch_` (options, hooks); namespace `Performant\LaunchChecklist`; CLI `wp performant-launch` |
 
 ## 1. One-liner
-One screen of ten automatic checks before a site goes live: search engines, tagline, site icon, sample content, admin email and more. Pass or fix.
+One screen of automatic checks before a site goes live: search engines, tagline, site icon, sample content, admin email and more. Pass or fix. (Eleven checks in the first release: ten from v0.1 and check 11 from v0.2.)
 
 ## 2. The problem and who has it
 Someone is about to hand over or open a site. The things that embarrass them are small and easy to miss: search engines still blocked, "Just another WordPress site" under the name, "Hello world!" on the home page. Today they check by hand from a list in their head.
@@ -46,7 +46,7 @@ Figures from the WordPress.org plugin directory API, 2026-12-25. Pages were not 
 | [SiteCare – Search Engine Visibility](https://wordpress.org/plugins/discourage-search-engines-notifier/) | 100+ | 2026-11-05 | 5.0 (4) | One warning | One check |
 | [Ellie's Checklist](https://wordpress.org/plugins/ellies-checklist/) | 60+ | 2026-11-26 | 5.0 (1) | A manual list | Does not check anything |
 
-WordPress's own Site Health screen exists; which of our ten checks it already covers is not checked line by line (§15.1).
+WordPress's own Site Health screen exists; which of our checks (ten in v0.1, eleven with v0.2) it already covers is not checked line by line (§15.1).
 
 **Our angle in one sentence:** the only one of these that looks at the whole site and not one setting, and says "expected" on a staging site instead of crying wolf. *("Only one": true of the search results of 2026-12-25; recheck before it goes in public copy.)*
 
@@ -73,13 +73,13 @@ Chosen from the research's searches ("launch checklist", "go live checklist", "s
 2. **Send a request off site, or to the site itself.** Every check reads WordPress's own options, constants and posts. No HTTP call, no page fetch.
 3. **Add anything outside its own screen.** No admin notice, admin-bar item, dashboard widget or Site Health test, not even after activation (design guidance 6).
 4. **Run on a normal page load.** Checks run only when the screen is opened or the CLI command is run; results are never stored.
-5. **Say "ready" without saying what it looked at.** The line reads "None of the ten checks needs fixing" and "This list is not everything".
+5. **Say "ready" without saying what it looked at.** The line reads "None of the N checks needs fixing", N being the number of checks that ran (eleven in the first release), and "This list is not everything".
 6. **Raise an alarm for something the owner chose.** An ignored check never counts as a fix, and the choice is kept across updates.
 7. **Install, recommend or advertise another plugin.**
 
 ## 7. Scope
 
-All free (v0.1). Ten checks, one screen.
+All free. The first release (0.1.0) is the v0.1 scope (checks 1 to 10 below) and the v0.2 items (check 11 and checks added by other code, further down), on one screen.
 
 | # | Check (id) | Fix when | Link to |
 | --- | --- | --- | --- |
@@ -102,7 +102,7 @@ All free (v0.1). Ten checks, one screen.
 | `wp performant-launch check` with an exit code | yes |
 | Copy diagnostics (CORE C8) | yes |
 
-**Not doing (v1), and why:** fixing for the owner (a wrong automatic change to a client site is worse than a link); custom checks and a saved report (not asked for, nothing to build on until v0.1 has users); a re-check after updates (needs background work, and rule 4); a check of page content, speed, forms or email delivery (other plugins' jobs, and each needs a request or a judgment); WooCommerce's own Coming soon setting (§15.3); a notice anywhere else (rule 3).
+**Not doing (v1), and why:** fixing for the owner (a wrong automatic change to a client site is worse than a link); custom checks and a saved report (not asked for, nothing to build on until v0.1 has users); a re-check after updates (needs background work, and rule 4); a check of page content, speed, forms or email delivery (other plugins' jobs, and each needs a request or a judgment); WooCommerce's own Coming soon setting (§15.3; now check 11, v0.2); a notice anywhere else (rule 3).
 
 ### v0.2 scope (written 2026-12-26)
 
@@ -123,8 +123,8 @@ Written from every line of this file that says "later": the parity table of §4 
 
 ## 8. User flows and acceptance criteria
 1. **Run the checklist (F1, F2)**
-   - [ ] Given a fresh WordPress install, when an administrator opens Tools → Launch Checklist, then ten rows show, each with a name, a state and, for a fix, a one-line cause and a link to the setting.
-   - [ ] Given every check passes, then the top line reads "None of the ten checks needs fixing", followed by "This list is not everything".
+   - [ ] Given a fresh WordPress install, when an administrator opens Tools → Launch Checklist, then eleven rows show (check 11 reads "Not checked" without WooCommerce), each with a name, a state and, for a fix, a one-line cause and a link to the setting.
+   - [ ] Given every check passes, then the top line reads "None of the eleven checks needs fixing", followed by "This list is not everything".
    - [ ] Given two checks need fixing, then the top line reads "2 things to fix" and the fixes are listed before the passes.
    - [ ] Given Performant Maintenance Mode is not installed, then check 10 reads "Not checked" and is not counted in the top line.
 2. **A staging site (F3)**
@@ -137,7 +137,7 @@ Written from every line of this file that says "later": the parity table of §4 
    - [ ] Given a check is ignored, when the plugin is updated or deactivated and activated, then it is still ignored.
    - [ ] Given an ignored check, when "Stop ignoring" is pressed, then it is checked again.
    - [ ] Given a request to ignore without the nonce, or without `manage_options`, then nothing is stored and the answer is 403.
-   - [ ] Given a request to ignore an id that is not one of the ten, then nothing is stored.
+   - [ ] Given a request to ignore an id that is not one of the registered checks, then nothing is stored.
 4. **Each check, in isolation (one test each)**
    - [ ] Check 1: given `blog_public` is `1`, pass; `0`, fix.
    - [ ] Check 2: given `https://example.org`, pass; `http://example.org`, fix.
@@ -154,7 +154,7 @@ Written from every line of this file that says "later": the parity table of §4 
 6. **Empty, wrong, not allowed**
    - [ ] Without `manage_options`: no menu item, and the screen's address answers "not allowed".
    - [ ] On multisite, each site's screen checks that site and keeps its own ignore list; there is no network screen.
-   - [ ] Given a check throws an error, then its row reads "Could not check" with the cause, and the other nine still show.
+   - [ ] Given a check throws an error, then its row reads "Could not check" with the cause, and the other rows still show.
 
 7. **WooCommerce Coming soon (F6, v0.2)**
    - [ ] Given WooCommerce is not active, then check 11 reads "Not checked" and is not counted in the top line.
@@ -174,10 +174,10 @@ Written from every line of this file that says "later": the parity table of §4 
    - [ ] Empty state: given no check is added, the screen is as in v0.1 plus check 11.
 
 ## 9. Design
-- **Components** (CORE C8 and `Lifecycle` excluded): `Registry` (the list of ten, in order), `Result` (one check's answer: state, cause, link), `Environment` (reads `wp_get_environment_type()` and says which checks it changes), `Ignored` (the stored list), `Summary` (the top line from the results), `Checks\Noindex`, `Checks\Https`, `Checks\Tagline`, `Checks\SiteIcon`, `Checks\SampleContent`, `Checks\AdminEmail`, `Checks\Permalinks`, `Checks\DefaultCategory`, `Checks\DebugDisplay`, `Checks\Maintenance` (each one function and one test), `Admin\Screen`, `Admin\IgnoreAction`, `Admin\KeepDataAction` (the "keep data" checkbox), `Cli`.
+- **Components** (CORE C8 and `Lifecycle` excluded): `Registry` (the list of checks, in order), `Result` (one check's answer: state, cause, link), `Environment` (reads `wp_get_environment_type()` and says which checks it changes), `Ignored` (the stored list), `Summary` (the top line from the results), `Checks\Noindex`, `Checks\Https`, `Checks\Tagline`, `Checks\SiteIcon`, `Checks\SampleContent`, `Checks\AdminEmail`, `Checks\Permalinks`, `Checks\DefaultCategory`, `Checks\DebugDisplay`, `Checks\Maintenance` (each one function and one test), `Admin\Screen`, `Admin\IgnoreAction`, `Admin\KeepDataAction` (the "keep data" checkbox), `Cli`.
 - **Defaults come from WordPress, not from copies:** the tagline default and the default category slug are read from WordPress's own translated strings (`__( 'Just another WordPress site' )` and `_x( 'Uncategorized', 'Default category slug' )`); the developer confirms the exact strings in the first issue (§15.2).
 - **Reading Maintenance Mode:** check 10 reads the option `perfmaint_settings` (key `mode`) if it exists, and does nothing else. It never requires that plugin, never calls its code. Open question §15.4.
-- **No stored results, no cron, no REST.** The screen computes the ten answers when it loads.
+- **No stored results, no cron, no REST.** The screen computes the answers when it loads.
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
@@ -185,7 +185,7 @@ Written from every line of this file that says "later": the parity table of §4 
 | "Keep data" (Tools → Launch Checklist, under the table: "Keep the ignore list when this plugin is deleted") | option `perflaunch_keep_data`, `'1'` when ticked, not autoloaded; unticking deletes it; per site | unticked | yes, unless "keep data" |
 
 - **Hooks:** filter `perflaunch_checks( $checks )` to add or remove a check (a check is a class with `id()`, `label()` and `run( Environment $env ): Result`); filter `perflaunch_result( $result, $id )`.
-- **Admin UI:** Tools → Launch Checklist, one screen. Top: the line (F2), the environment type. Below: ten rows, fixes first. Each row: name, state, cause, a link, "Ignore this one". States: each of the five result states, "Could not check", ignored. No empty or loading state (nothing is fetched). Plain-words fix text; each fix has a Learn more link to the performantweb.com guide (design guidance 14).
+- **Admin UI:** Tools → Launch Checklist, one screen. Top: the line (F2), the environment type. Below: one row per check, fixes first. Each row: name, state, cause, a link, "Ignore this one". States: each of the five result states, "Could not check", ignored. No empty or loading state (nothing is fetched). Plain-words fix text; each fix has a Learn more link to the performantweb.com guide (design guidance 14).
 - **Order of the answer:** `Registry` runs checks in the order above; `Environment` is read once per run; `Summary` counts `fix` only.
 
 | Component (path) | Flows (§8) | Roles |
@@ -232,7 +232,7 @@ Written from every line of this file that says "later": the parity table of §4 
 - Runs alongside: any SEO plugin (check 1 reads WordPress's setting only; it does not read a page's noindex tag, so a plugin that overrides it is not seen: stated on the screen), Performant Maintenance Mode (check 10), caching and security plugins (we send no request).
 - Multisite: supported per site, no network screen.
 - Block editor, classic editor, shortcodes, widgets: not used.
-- WooCommerce: not used.
+- WooCommerce: not required. Check 11 reads WooCommerce's Coming soon options when WooCommerce is active, and never calls its code.
 - Site icon: block and classic themes both use `has_site_icon()`; the link goes to the Site Editor or the Customizer, whichever the theme has.
 
 ## 12. Tests that prove it
@@ -258,7 +258,7 @@ Edge cases to test: site language other than English (tagline and category); the
 ## 13. Privacy, security and outside connections
 - **Outside connections: none.** No check makes a request, including to the site itself.
 - Personal data: the admin email is read and shown on the screen only to the administrator and is never stored or sent. The ignore list holds check ids, no personal data. No exporter or eraser needed.
-- The ignore action needs `manage_options` and a nonce, accepts only the ten known ids, and is a normal form post that works without JavaScript. All output is escaped; the cause text for check 6 shows the email through `esc_html`.
+- The ignore action needs `manage_options` and a nonce, accepts only the registered check ids, and is a normal form post that works without JavaScript. All output is escaped; the cause text for check 6 shows the email through `esc_html`.
 - The Copy diagnostics block (C8) omits the admin email.
 
 ## 14. Install, upgrade, deactivate, uninstall
@@ -267,7 +267,7 @@ Activation changes nothing for visitors and shows nothing. Deactivation loses no
 ## 15. Open questions
 1. Which of the ten checks WordPress's Site Health already covers, line by line. Does not change the plan: Site Health shows no per-check ignore and nothing about sample content (research, not checked). *(The developer, in the first issue; any overlap is noted in the readme.)*
 2. The exact translated strings WordPress uses for the default tagline and the default category slug, and where they are in core for 6.8 and later. *(The developer.)*
-3. WooCommerce's own Coming soon setting is a launch trap for stores; it is not in the research's ten. Whether and how to check it. *(Not in v0.1; to be read and decided before a later version.)*
+3. WooCommerce's own Coming soon setting is a launch trap for stores; it is not in the research's ten. Whether and how to check it. *(Answered: check 11 in v0.2, see 7 below.)*
 4. How check 10 learns Maintenance Mode's state: reading its option couples us to its storage. A small public function in Maintenance Mode would be better. *(The developer, with the Maintenance Mode repo's owner.)*
 5. Which "placeholder" admin emails matter in real installers (hosting panels, local dev tools); the list in check 6 is a starting point. *(The developer, from installers' documentation.)*
 6. *(v0.2)* Whether check 11 should treat `local` and `development` as "expected" as well as `staging`. Written as expected on all three, mirroring checks 1, 2 and 9. *(Mike, at approval.)*
