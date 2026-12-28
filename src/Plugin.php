@@ -58,6 +58,20 @@ final class Plugin {
 			}
 		);
 
+		// The visitor check and its page picks: admin-post.php only, logged in (SPEC §7, flow 9).
+		add_action(
+			'admin_post_perflaunch_visitor_check',
+			static function (): void {
+				( new Admin\VisitorCheckAction() )->run();
+			}
+		);
+		add_action(
+			'admin_post_perflaunch_visitor_pages',
+			static function (): void {
+				( new Admin\VisitorCheckAction() )->pages();
+			}
+		);
+
 		// The Dashboard notice (SPEC §7): its hook is added only once the Dashboard loads.
 		add_action(
 			'load-index.php',
