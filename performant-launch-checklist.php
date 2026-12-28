@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       Performant Launch Checklist
- * Description:       One screen of ten automatic checks before a site goes live: search engines, tagline, site icon, sample content, admin email and more. Pass or fix.
+ * Description:       One screen of automatic checks before a site goes live: search engines, tagline, site icon, sample content, admin email and more. Pass or fix.
  * Version:           0.1.0
  * Requires at least: 6.8
  * Requires PHP:      8.0
