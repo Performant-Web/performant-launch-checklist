@@ -270,6 +270,7 @@ Row 136 again: the checks above read settings, so they cannot see what a visitor
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
 | Visitor check: picked page ids and the last result (time; per page: id, status, noindex yes/no, mixed content yes/no) | option `perflaunch_visitor_check`, not autoloaded; per site | empty | yes, unless "keep data" |
+| Dashboard notice dismissal (§7 v0.3 scope) | user meta `perflaunch_dismissed_noindex_notice`: site id ⇒ time dismissed | none | yes, each site's entry unless that site ticked "keep data"; a row left empty is deleted |
 
 | Component (path) | Flows (§8) | Roles |
 | --- | --- | --- |
