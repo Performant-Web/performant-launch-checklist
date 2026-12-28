@@ -73,7 +73,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '/sub/dir', $text );
 	}
 
-	public function test_checks_section_lists_ten_in_registry_order() {
+	public function test_checks_section_lists_every_check_in_registry_order() {
 		$text = $this->build();
 		$tail = substr( $text, strpos( $text, "Checks:\n" ) + 8 );
 		$rows = explode( "\n", $tail );

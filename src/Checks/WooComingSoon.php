@@ -79,7 +79,8 @@ final class WooComingSoon implements Check {
 	}
 
 	/**
-	 * "Expected" on staging, local and development; otherwise a fix linking to WooCommerce's Site visibility settings.
+	 * "Expected" on staging, local and development; otherwise a fix linking to WooCommerce's Site visibility tab.
+	 * The tab slug is confirmed from WooCommerce's source in SPEC §15.7 item 4; change both together.
 	 *
 	 * @param Environment $env   The environment.
 	 * @param string      $cause What visitors see.

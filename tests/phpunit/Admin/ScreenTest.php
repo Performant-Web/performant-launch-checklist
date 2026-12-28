@@ -97,7 +97,7 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'https://performantweb.com/guides/launch-checklist/#noindex', $html );
 	}
 
-	public function test_prints_ten_rows_with_fixes_first() {
+	public function test_prints_a_row_per_check_with_fixes_first() {
 		update_option( 'blogdescription', 'Just another WordPress site' );
 		$html = $this->render( new Environment( 'production' ) );
 

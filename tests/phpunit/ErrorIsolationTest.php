@@ -21,7 +21,7 @@ require_once __DIR__ . '/FakeCheck.php';
  */
 class ErrorIsolationTest extends WP_UnitTestCase {
 
-	public function test_a_throwing_check_gives_error_and_the_ten_still_have_results() {
+	public function test_a_throwing_check_gives_error_and_the_built_ins_still_have_results() {
 		add_filter(
 			'perflaunch_checks',
 			static function ( array $checks ): array {
@@ -38,7 +38,7 @@ class ErrorIsolationTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'maintenance', $results );
 	}
 
-	public function test_a_check_whose_run_returns_the_wrong_type_is_an_error_and_the_ten_still_have_results() {
+	public function test_a_check_whose_run_returns_the_wrong_type_is_an_error_and_the_built_ins_still_have_results() {
 		add_filter(
 			'perflaunch_checks',
 			static function ( array $checks ): array {

@@ -24,7 +24,7 @@ class RegistryTest extends WP_UnitTestCase {
 
 	private const IDS = array( 'noindex', 'https', 'tagline', 'site-icon', 'sample-content', 'admin-email', 'permalinks', 'default-category', 'debug-display', 'maintenance', 'woo-coming-soon' );
 
-	public function test_the_ten_ids_come_in_spec_order() {
+	public function test_the_built_in_ids_come_in_spec_order() {
 		$this->assertSame( self::IDS, ( new Registry() )->ids() );
 	}
 
@@ -144,7 +144,7 @@ class RegistryTest extends WP_UnitTestCase {
 		$this->assertSame( self::IDS, ( new Registry() )->ids() );
 	}
 
-	public function test_a_filter_that_returns_null_gives_the_ten_built_ins() {
+	public function test_a_filter_that_returns_null_gives_the_built_ins() {
 		add_filter( 'perflaunch_checks', static fn() => null );
 
 		$this->assertSame( self::IDS, ( new Registry() )->ids() );
