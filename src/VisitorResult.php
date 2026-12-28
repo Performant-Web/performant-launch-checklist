@@ -14,7 +14,7 @@ namespace Performant\LaunchChecklist;
  */
 final class VisitorResult {
 
-	private const OPTION = 'perflaunch_visitor_check';
+	public const OPTION = 'perflaunch_visitor_check';
 
 	private const MAX_PAGES   = 5;
 	private const MAX_RESULTS = 6;

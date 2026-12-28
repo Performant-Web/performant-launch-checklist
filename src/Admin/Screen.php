@@ -14,6 +14,7 @@ use Performant\LaunchChecklist\Ignored;
 use Performant\LaunchChecklist\Registry;
 use Performant\LaunchChecklist\Result;
 use Performant\LaunchChecklist\Summary;
+use Performant\LaunchChecklist\VisitorResult;
 
 /**
  * Server-rendered, read only. The checks run only when this screen is rendered (SPEC §7).
@@ -51,8 +52,8 @@ final class Screen {
 			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'performant-launch-checklist' ), 403 );
 		}
 
-		// Both options are not autoloaded: one query reads them together (SPEC §10 screen budget).
-		wp_prime_option_caches( array( 'perflaunch_ignored', KeepDataAction::OPTION ) );
+		// All three options are not autoloaded: one query reads them together (SPEC §10 screen budget).
+		wp_prime_option_caches( array( 'perflaunch_ignored', KeepDataAction::OPTION, VisitorResult::OPTION ) );
 
 		$env     = Environment::from_wordpress();
 		$results = ( new Registry() )->run( $env, new Ignored() );
@@ -93,6 +94,7 @@ final class Screen {
 			$this->print_row( $id, $labels[ $id ] ?? $id, $result, in_array( $id, $ignored, true ), $built_in[ $id ] ?? false );
 		}
 		echo '</tbody></table>';
+		( new VisitorSection() )->render( $env );
 		$this->print_keep_data();
 		$this->print_diagnostics( $env, $results );
 		echo '</div>';
