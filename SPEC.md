@@ -55,7 +55,7 @@ WordPress's own Site Health screen exists; which of our checks (ten in v0.1, ele
 | Their free version | Ours (v0.1 / later / not doing) | Where |
 | --- | --- | --- |
 | Warns when search engines are discouraged | v0.1 | F1, check 1 |
-| Warning shown in the admin outside its own page | not doing | Design guidance 6: no notices outside our screen. The same line is the first thing on our screen |
+| Warning shown in the admin outside its own page | v0.3, Dashboard only | §7 v0.3 scope, `dashboard-noindex`; §6.3's one named exception (DECISIONS row 136). The same line is the first thing on our screen |
 | (not read) whether it can be dismissed | v0.1, per check, kept | F4 |
 
 ## 5. Search keywords
@@ -102,7 +102,7 @@ All free. The first release (0.1.0) is the v0.1 scope (checks 1 to 10 below) and
 | `wp performant-launch check` with an exit code | yes |
 | Copy diagnostics (CORE C8) | yes |
 
-**Not doing (v1), and why:** fixing for the owner (a wrong automatic change to a client site is worse than a link); a saved report (not asked for, nothing to build on until there are users; checks added by other code are in, F7); a re-check after updates (needs background work, and rule 4); a check of page content, speed, forms or email delivery (other plugins' jobs, and each needs a request or a judgment); WooCommerce's own Coming soon setting (§15.3; now check 11, v0.2); a notice anywhere else (rule 3).
+**Not doing (v1), and why:** fixing for the owner (a wrong automatic change to a client site is worse than a link); a saved report (not asked for, nothing to build on until there are users; checks added by other code are in, F7); a re-check after updates (needs background work, and rule 4); a check of page content, speed, forms or email delivery (other plugins' jobs, and each needs a request or a judgment); WooCommerce's own Coming soon setting (§15.3; now check 11, v0.2); a notice anywhere else, apart from the v0.3 Dashboard notice (rule 3).
 
 ### v0.2 scope (written 2026-12-26)
 
@@ -340,6 +340,7 @@ Edge cases to test: site language other than English (tagline and category); the
 - **Outside connections: none.** No check makes a request. From v0.3 the visitor check requests the site's own `home_url()` pages, logged out, only when the owner presses Check (§6.2); nothing goes to any other address, and nothing about the site or its users leaves it.
 - **Visitor check data:** the requests carry no cookie, nonce or login, so they see what any visitor sees and carry no personal data. The stored result holds page ids, status codes and two yes-or-no answers, no personal data; no exporter or eraser needed. The fetched bodies and headers are read in memory and not stored or logged.
 - Personal data: the admin email is read and shown on the screen only to the administrator and is never stored or sent. The ignore list holds check ids, no personal data. No exporter or eraser needed.
+- **Dashboard notice dismissal (v0.3):** a per-user timestamp in user meta `perflaunch_dismissed_noindex_notice`, a screen preference like WordPress's own dismissed pointers, never sent anywhere; removed on uninstall (§14). No exporter or eraser: it is a screen preference, not data about the person (provisional, planner 2026-12-28; Mike reviews it at the release gate, DECISIONS row 111 (5)).
 - The ignore action needs `manage_options` and a nonce, accepts only the registered check ids, and is a normal form post that works without JavaScript. All output is escaped; the cause text for check 6 shows the email through `esc_html`.
 - The Copy diagnostics block (C8) omits the admin email.
 
