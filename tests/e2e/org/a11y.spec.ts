@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { wpCli } from '../utils/debug-log';
+import { testsCli, wpCli } from '../utils/debug-log';
 import { OUR_SCREEN } from '../utils/main-flow';
 
-// Org pain suite, accessibility (QUALITY §3, SPEC §12): axe-core on our screen in light and dark, failing
-// on any violation of impact serious or critical, and a keyboard-only pass of ignoring a fix.
+// Org pain suite, accessibility (QUALITY §3, SPEC §12): axe-core on our screen and on the Dashboard
+// notice, in light and dark, failing on any violation of impact serious or critical, and keyboard-only
+// passes that reach each control in order with a visible focus ring. Ignoring a fix and the visitor
+// check's page picker are exercised; the visitor check itself is seeded, never run, so no request is sent.
 //
 // axe-core is injected from node_modules (the dev image's copy), not through @axe-core/playwright:
 // calling axe.run() ourselves is all the wrapper would do here. Only our part of the page is checked
@@ -15,8 +17,14 @@ const TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
 const FAIL_ON = [ 'serious', 'critical' ];
 const WRAPPER = [ '#wpbody-content' ];
 const SCREEN_PATH = OUR_SCREEN ?? '/wp-admin/tools.php?page=performant-launch-checklist';
+const FORCED_TYPE_FILE = 'wp-content/perflaunch-test-environment-type.txt';
+const NOTICE_TEXT = 'This site is asking search engines to stay away.';
+// The Dashboard loads slowly on the sandbox (its feeds can't reach the internet): see dashboard-notice.spec.ts.
+const SLOW_PAGE_MS = 30_000;
+const PICKER_FIELDS = [ 0, 1, 2, 3, 4 ].map( ( i ) => `perflaunch-page-${ i }` );
 
 type Violation = { id: string; impact: string | null; help: string; nodes: string[] };
+type Stop = { label: string; visible: boolean };
 
 async function axeViolations( page: Page ): Promise< Violation[] > {
 	await page.addScriptTag( { path: AXE } );
@@ -39,8 +47,64 @@ async function expectAccessible( page: Page, name: string ): Promise< void > {
 	expect( blocking, `serious or critical axe violations on ${ name }` ).toEqual( [] );
 }
 
-function searchEnginesRow( page: Page ) {
-	return page.locator( 'table.widefat tbody tr', { has: page.locator( 'td:first-child', { hasText: /^Search engines$/ } ) } );
+// Quote for the shell that runs WP-CLI; the values here are the spec's own constants.
+function quote( value: string ): string {
+	return `'${ value.replace( /'/g, `'\\''` ) }'`;
+}
+
+// A stored visitor result for the home page, so the section shows its lines without a request.
+function seedVisitorResult(): void {
+	const stored = {
+		pages: [ 0 ],
+		ran_at: Math.floor( Date.now() / 1000 ),
+		results: [ { id: 0, status: 200, noindex: false, mixed: false } ],
+	};
+	wpCli( `option update perflaunch_visitor_check ${ quote( JSON.stringify( stored ) ) } --format=json` );
+}
+
+// Test-only probe (tests/e2e/fixtures/environment-type-probe.php): the notice shows on production only.
+function environmentProbe( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-launch-checklist/tests/e2e/fixtures/environment-type-probe.php wp-content/mu-plugins/perflaunch-environment-type.php'
+			: 'rm -f wp-content/mu-plugins/perflaunch-environment-type.php'
+	);
+}
+
+function forceEnvironmentType( type: string ): void {
+	testsCli( type ? `printf '%s' ${ quote( type ) } > ${ FORCED_TYPE_FILE }` : `rm -f ${ FORCED_TYPE_FILE }` );
+}
+
+// Focus the element named by the selector (made focusable for the test only), then Tab on, and record
+// each stop whose label is one of the wanted labels, stopping when the last one is reached.
+async function tabStops( page: Page, startAt: () => void, wanted: string[] ): Promise< Stop[] > {
+	await page.evaluate( startAt );
+
+	const stops: Stop[] = [];
+	for ( let i = 0; i < 150 && stops.length < wanted.length; i++ ) {
+		await page.keyboard.press( 'Tab' );
+		const stop = await page.evaluate( () => {
+			const el = document.activeElement as HTMLElement | null;
+			if ( ! el ) {
+				return null;
+			}
+			const form = el.closest( 'form' );
+			let label = ( el.textContent || '' ).trim() || el.id || ( el as HTMLInputElement ).value || '';
+			if ( el.id && el.id.startsWith( 'perflaunch-' ) ) {
+				label = el.id;
+			}
+			if ( el.getAttribute( 'type' ) === 'submit' && form?.querySelector( 'input[name="perflaunch_pages[]"]' ) ) {
+				label = 'pages-save';
+			}
+			const style = getComputedStyle( el );
+			const visible = ( style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0 ) || style.boxShadow !== 'none';
+			return { label, visible };
+		} );
+		if ( stop && wanted.includes( stop.label ) && stops.at( -1 )?.label !== stop.label ) {
+			stops.push( stop );
+		}
+	}
+	return stops;
 }
 
 test.describe( 'Org pain suite: accessibility', () => {
@@ -51,25 +115,28 @@ test.describe( 'Org pain suite: accessibility', () => {
 		wpCli( 'option delete perflaunch_ignored' );
 		// noindex is a fix on this site.
 		wpCli( 'option update blog_public 0' );
+		seedVisitorResult();
 	} );
 
 	test.afterAll( () => {
 		wpCli( 'option delete perflaunch_ignored' );
+		wpCli( 'option delete perflaunch_visitor_check' );
 		wpCli( `option update blog_public ${ originalPublic || '1' }` );
 	} );
 
 	for ( const scheme of [ 'light', 'dark' ] as const ) {
-		test( `our screen has no serious or critical axe violation, ${ scheme }`, async ( { admin, page } ) => {
+		test( `our screen, with a stored visitor result, has no serious or critical axe violation, ${ scheme }`, async ( { admin, page } ) => {
 			await page.emulateMedia( { colorScheme: scheme } );
 			await admin.visitAdminPage( 'tools.php', 'page=performant-launch-checklist' );
 			await expect( page.getByRole( 'heading', { level: 1, name: 'Launch Checklist' } ) ).toBeVisible();
+			await expect( page.locator( 'h2', { hasText: 'What a visitor sees' } ) ).toBeVisible();
 			await expectAccessible( page, `screen-${ scheme }` );
 		} );
 	}
 
 	test( 'keyboard only: Tab reaches the Search engines row in order, and Enter ignores it', async ( { page } ) => {
 		await page.goto( SCREEN_PATH );
-		const row = searchEnginesRow( page );
+		const row = page.locator( 'table.widefat tbody tr', { has: page.locator( 'td:first-child', { hasText: /^Search engines$/ } ) } );
 		await expect( row.locator( 'td:nth-child(2)' ) ).toHaveText( 'Fix' );
 
 		// Start at the heading: make it focusable for the test only, then Tab on from there.
@@ -94,5 +161,76 @@ test.describe( 'Org pain suite: accessibility', () => {
 
 		await page.keyboard.press( 'Enter' );
 		await expect( row.locator( 'td:nth-child(2)' ) ).toHaveText( 'Ignored' );
+	} );
+
+	test( 'keyboard only: the visitor section reaches Check, the five page fields and Save, each with a focus ring', async ( { page } ) => {
+		await page.goto( SCREEN_PATH );
+		await expect( page.locator( 'h2', { hasText: 'What a visitor sees' } ) ).toBeVisible();
+
+		const wanted = [ 'perflaunch-visitor-check', ...PICKER_FIELDS, 'pages-save' ];
+		const stops = await tabStops(
+			page,
+			() => {
+				const heading = [ ...document.querySelectorAll< HTMLElement >( 'h2' ) ].find( ( h ) => h.textContent?.includes( 'What a visitor sees' ) );
+				heading?.setAttribute( 'tabindex', '-1' );
+				heading?.focus();
+			},
+			wanted
+		);
+
+		expect( stops.map( ( s ) => s.label ), 'Tab order of the visitor section' ).toEqual( wanted );
+		for ( const stop of stops ) {
+			expect( stop.visible, `focus ring on ${ stop.label }` ).toBe( true );
+		}
+	} );
+
+	test.describe( 'Dashboard notice', () => {
+		test.beforeAll( () => {
+			environmentProbe( 'on' );
+			testsCli( `printf '%s' 'production' > ${ FORCED_TYPE_FILE }` );
+		} );
+
+		// The keyboard test above ignores the noindex check, which would hide the notice: start each test from none ignored.
+		test.beforeEach( () => {
+			wpCli( 'option delete perflaunch_ignored' );
+			wpCli( `eval 'foreach ( get_users( array( "role" => "administrator", "fields" => "ID" ) ) as $id ) { delete_user_meta( $id, "perflaunch_dismissed_noindex_notice" ); }'` );
+		} );
+
+		test.afterAll( () => {
+			wpCli( `eval 'foreach ( get_users( array( "role" => "administrator", "fields" => "ID" ) ) as $id ) { delete_user_meta( $id, "perflaunch_dismissed_noindex_notice" ); }'` );
+			testsCli( `rm -f ${ FORCED_TYPE_FILE }` );
+			environmentProbe( 'off' );
+		} );
+
+		for ( const scheme of [ 'light', 'dark' ] as const ) {
+			test( `the Dashboard with the notice shown has no serious or critical axe violation, ${ scheme }`, async ( { admin, page } ) => {
+				await page.emulateMedia( { colorScheme: scheme } );
+				await admin.visitAdminPage( 'index.php' );
+				await expect( page.locator( '.notice-warning', { hasText: NOTICE_TEXT } ) ).toBeVisible( { timeout: SLOW_PAGE_MS } );
+				await expectAccessible( page, `dashboard-${ scheme }` );
+			} );
+		}
+
+		test( 'keyboard only: the notice reaches its two links and Dismiss, each with a focus ring', async ( { admin, page } ) => {
+			await admin.visitAdminPage( 'index.php' );
+			const notice = page.locator( '.notice-warning', { hasText: NOTICE_TEXT } );
+			await expect( notice ).toBeVisible( { timeout: SLOW_PAGE_MS } );
+
+			const wanted = [ 'Settings → Reading', 'See the launch checklist', 'Learn more', 'Dismiss for 30 days' ];
+			const stops = await tabStops(
+				page,
+				() => {
+					const heading = document.querySelector< HTMLElement >( '.wrap h1' );
+					heading?.setAttribute( 'tabindex', '-1' );
+					heading?.focus();
+				},
+				wanted
+			);
+
+			expect( stops.map( ( s ) => s.label ), 'Tab order of the notice' ).toEqual( wanted );
+			for ( const stop of stops ) {
+				expect( stop.visible, `focus ring on ${ stop.label }` ).toBe( true );
+			}
+		} );
 	} );
 } );
