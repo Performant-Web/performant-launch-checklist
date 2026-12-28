@@ -40,8 +40,8 @@ Follow the factory's [`RISK.md`](https://github.com/Performant-Web/factory/blob/
 ## Never (in addition to SPEC §6 and STANDARDS.md §1)
 
 - Never fix anything itself (SPEC §7).
-- Never send a request off site, or to the site itself (SPEC §7).
-- Never add anything outside its own screen (SPEC §7).
+- Never send a request off the site; requests to the site's own pages only when the owner runs the check (SPEC §7, DECISIONS row 136).
+- Never add anything outside its own screen, except the one Dashboard notice the SPEC names (SPEC §7, DECISIONS row 136).
 - Never run on a normal page load (SPEC §7).
 - Never say "ready" without saying what it looked at (SPEC §7).
 - Never raise an alarm for something the owner chose (SPEC §7).
