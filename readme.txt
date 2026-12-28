@@ -15,7 +15,7 @@ Performant Launch Checklist puts the small things that embarrass a site at launc
 
 Open Tools → Launch Checklist. The checks run only when that screen is opened or when you run the WP-CLI command. Nothing runs on a normal page load.
 
-The screen runs eleven checks:
+The screen runs these checks:
 
 1. Search engines: search engine visibility is turned off in Settings → Reading.
 2. Site address: the site address starts with http:// instead of https://.
@@ -46,21 +46,7 @@ Features:
 
 = Doesn't Site Health already do this? =
 
-Partly. WordPress's Site Health screen (Tools → Site Health) runs its own tests, and some of them cover the same ground as this plugin's checks. Here is what Site Health does for each one:
-
-1. Search engines (noindex): Site Health also checks this. It reports when search engine visibility is turned off.
-2. Site address (https): Site Health also checks this. It reports when the site is not using HTTPS. This plugin checks whether the site address starts with http://.
-3. Tagline: Site Health does not check this.
-4. Site icon: Site Health does not check this.
-5. Sample content: Site Health does not check this.
-6. Admin email: Site Health does not check this.
-7. Permalinks: Site Health does not check this.
-8. Default category: Site Health does not check this.
-9. Error display: Site Health also checks this. It reports debug mode when WP_DEBUG is on and either WP_DEBUG_DISPLAY (errors shown to visitors) or WP_DEBUG_LOG (errors written to a file) is on. This plugin also counts WP_DEBUG_DISPLAY as on unless it is set to false.
-10. Maintenance mode: Site Health does not check this.
-11. WooCommerce Coming soon: Site Health does not check this.
-
-This plugin adds what Site Health does not have: an "Ignore this one" choice for each check, kept per site; sample content and the tagline; the admin email check; the WooCommerce Coming soon check; and awareness of the site's environment type (such as staging or development).
+WordPress's Site Health screen (Tools → Site Health) runs its own tests. This plugin looks at the whole site on one screen rather than one setting, and says "expected" on a staging or development site instead of flagging it.
 
 = Which admin emails count as placeholders? =
 
