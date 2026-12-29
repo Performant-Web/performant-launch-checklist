@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { outboundLogger, outboundRequests, wpCli } from './utils/debug-log';
+import { isOffSite, outboundLogger, outboundRequests, wpCli } from './utils/debug-log';
 
 // Flow 9 (v0.3, SPEC §7 "Visitor check", DECISIONS row 136): pick one published page, press
 // "Check what a visitor sees", read the two lines (home page and the picked page), reload, and the
@@ -53,7 +53,7 @@ test.describe( 'Visitor check, flow 9', () => {
 		const siteHost = new URL( pageLink ).host;
 		const sent = outboundRequests();
 		expect(
-			sent.filter( ( request ) => new URL( request.url ).host !== siteHost ),
+			sent.filter( ( request ) => isOffSite( request.url, siteHost ) ),
 			'requests made by Check go to the site\'s own host only'
 		).toEqual( [] );
 
