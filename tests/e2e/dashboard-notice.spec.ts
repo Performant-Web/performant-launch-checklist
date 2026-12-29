@@ -86,13 +86,23 @@ test.describe( 'Dashboard notice, shown, dismissed, gone', () => {
 
 		await admin.visitAdminPage( 'index.php' );
 		await expect( noticeLocator( page ) ).toBeVisible();
-		// The form posts to admin-post.php, which redirects (303) to the Dashboard. The Dashboard
-		// loads slowly on the sandbox (its feeds can't reach the internet), so the click does not wait
-		// for that navigation; the assertions below wait for the page with a longer timeout instead.
+		// The form posts to admin-post.php, which stores the dismissal and redirects (303) to the
+		// Dashboard. The Dashboard loads slowly on the sandbox (its feeds can't reach the internet), so
+		// the click does not wait for navigation. Wait for the POST and the redirected GET instead:
+		// the URL is already index.php before the click, so a URL check alone proves nothing.
+		const posted = page.waitForResponse(
+			( response ) => response.request().method() === 'POST' && response.url().includes( 'admin-post.php' ),
+			{ timeout: SLOW_PAGE_MS }
+		);
+		const reloaded = page.waitForResponse(
+			( response ) => response.request().method() === 'GET' && /wp-admin\/index\.php/.test( response.url() ) && response.ok(),
+			{ timeout: SLOW_PAGE_MS }
+		);
 		await noticeLocator( page ).getByRole( 'button', { name: DISMISS } ).click( { noWaitAfter: true } );
-		await expect( page ).toHaveURL( /wp-admin\/index\.php$/, { timeout: SLOW_PAGE_MS } );
+		await posted;
+		await reloaded;
 		await expect( page.locator( 'h1', { hasText: 'Dashboard' } ) ).toBeVisible( { timeout: SLOW_PAGE_MS } );
-		await expect( noticeLocator( page ) ).toHaveCount( 0 );
+		await expect( noticeLocator( page ) ).toHaveCount( 0, { timeout: SLOW_PAGE_MS } );
 
 		await page.reload( { timeout: SLOW_PAGE_MS } );
 		await expect( page.locator( 'h1', { hasText: 'Dashboard' } ) ).toBeVisible( { timeout: SLOW_PAGE_MS } );
