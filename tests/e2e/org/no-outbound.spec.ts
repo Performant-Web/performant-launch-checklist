@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { outboundLogger, outboundRequests, runDueCron, wpCli } from '../utils/debug-log';
+import { isOffSite, outboundLogger, outboundRequests, runDueCron, wpCli } from '../utils/debug-log';
 import { mainFlow, setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, no-outbound (QUALITY §3, SPEC §13 "No outside connections"): with
@@ -58,9 +58,15 @@ test.describe( 'Org pain suite: no outbound requests', () => {
 		const requests = outboundRequests();
 		console.table( requests.map( ( request ) => ( { url: request.url, loopback: request.loopback } ) ) );
 		expect(
-			requests.filter( ( request ) => new URL( request.url ).host !== site ),
+			requests.filter( ( request ) => isOffSite( request.url, site ) ),
 			'requests made by pressing Check, to a host other than the site\'s own'
 		).toEqual( [] );
+	} );
+
+	test( 'the off-site filter reports example.org and allows the site\'s own address (self-check, no network)', async ( { baseURL } ) => {
+		const site = new URL( baseURL ?? 'http://localhost' ).host;
+		expect( isOffSite( `${ baseURL ?? 'http://localhost' }/wp-admin/admin-ajax.php`, site ), 'the site\'s own address is allowed' ).toBe( false );
+		expect( isOffSite( 'https://example.org/', site ), 'example.org is reported as off the site' ).toBe( true );
 	} );
 
 	test( 'front-end pages ask no other host than they do without us', async ( { browser, requestUtils, baseURL } ) => {

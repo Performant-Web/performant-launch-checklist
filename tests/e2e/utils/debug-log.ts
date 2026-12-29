@@ -79,6 +79,14 @@ export function outboundRequests(): OutboundRequest[] {
 	return lines.split( '\n' ).filter( ( line ) => line.trim() ).map( ( line ) => JSON.parse( line ) as OutboundRequest );
 }
 
+/**
+ * True when a logged request goes to a host other than the site's own (SPEC §6.2: requests only to the
+ * site's own pages). Both the Check specs filter with this, so the self-check in no-outbound.spec.ts tests the same code.
+ */
+export function isOffSite( url: string, site: string ): boolean {
+	return new URL( url ).host !== site;
+}
+
 /** Run every cron event that is due, as WP-Cron would. */
 export function runDueCron(): void {
 	testsCli( 'wp cron event run --due-now' );
