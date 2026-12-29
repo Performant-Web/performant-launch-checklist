@@ -13,9 +13,12 @@ import { submitLoginForm } from '../utils/login';
 const REST: string[] = [];
 const AJAX: string[] = [];
 const ADMIN_POST: string[] = [
+	'admin_post_perflaunch_dismiss_noindex_notice',
 	'admin_post_perflaunch_ignore',
 	'admin_post_perflaunch_keep_data',
 	'admin_post_perflaunch_unignore',
+	'admin_post_perflaunch_visitor_check',
+	'admin_post_perflaunch_visitor_pages',
 ];
 
 const KEEP_DATA = 'perflaunch_keep_data';
@@ -174,6 +177,82 @@ for ( const [ action, startsWith ] of [
 			expect( ( await postIgnoreForm( page, action, 'wrong-nonce' ) ).status(), 'administrator, wrong nonce' ).toBe( 403 );
 
 			expect( storedIgnoreList(), 'the ignore list is unchanged' ).toBe( before );
+		} );
+	} );
+}
+
+/** Post a form with this nonce (or none) to admin-post.php. */
+async function postForm( page: Page, form: Record< string, string >, nonce: string | null ) {
+	const data = nonce === null ? form : { ...form, _wpnonce: nonce };
+	return page.request.post( '/wp-admin/admin-post.php', { form: data, maxRedirects: 0 } );
+}
+
+// The Dashboard notice's dismissal (#125) and the visitor check's two posts (#133). What each one
+// would store is read back, so a refused post is shown to change nothing.
+const VISITOR_OPTION = 'perflaunch_visitor_check';
+const DISMISS_META = 'perflaunch_dismissed_noindex_notice';
+const FORMS: Array< { action: string; form: Record< string, string >; stored: () => string } > = [
+	{
+		action: 'perflaunch_dismiss_noindex_notice',
+		form: {},
+		stored: () => wpCli( `user meta get 1 ${ DISMISS_META } --format=json` ).trim(),
+	},
+	{
+		action: 'perflaunch_visitor_check',
+		form: {},
+		stored: () => wpCli( `option get ${ VISITOR_OPTION } --format=json` ).trim(),
+	},
+	{
+		action: 'perflaunch_visitor_pages',
+		form: { 'perflaunch_pages[]': '1' },
+		stored: () => wpCli( `option get ${ VISITOR_OPTION } --format=json` ).trim(),
+	},
+];
+
+for ( const { action, form, stored } of FORMS ) {
+	test.describe( `Org pain suite: admin-post.php?action=${ action }`, () => {
+		test.beforeAll( async ( { requestUtils } ) => {
+			await setPluginStatus( requestUtils, 'active' );
+			securityProbe( 'on' );
+		} );
+
+		test.afterAll( () => {
+			securityProbe( 'off' );
+			wpCli( `option delete ${ VISITOR_OPTION }` );
+			wpCli( `user meta delete 1 ${ DISMISS_META }` );
+		} );
+
+		test( 'refuses anonymous users, subscribers, and a missing or wrong nonce, and stores nothing', async ( {
+			page,
+			browser,
+			requestUtils,
+		} ) => {
+			wpCli( `option delete ${ VISITOR_OPTION }` );
+			wpCli( `user meta delete 1 ${ DISMISS_META }` );
+			const before = stored();
+			const fields = { action, ...form };
+
+			const anonymous = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+			const anonymousResponse = await anonymous.request.post( '/wp-admin/admin-post.php', {
+				form: fields,
+				maxRedirects: 0,
+			} );
+			expect( anonymousResponse.status(), 'anonymous' ).toBeGreaterThanOrEqual( 400 );
+			await anonymous.close();
+
+			const subscriber = await subscriberPage( browser, requestUtils );
+			const probe = await subscriber.request.get(
+				`/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=${ action }`
+			);
+			const { nonce } = ( await probe.json() ) as Probe;
+			expect( nonce, 'the subscriber has a nonce of their own' ).not.toBe( '' );
+			expect( ( await postForm( subscriber, fields, nonce ) ).status(), 'subscriber with their own nonce' ).toBe( 403 );
+			await subscriber.context().close();
+
+			expect( ( await postForm( page, fields, null ) ).status(), 'administrator, missing nonce' ).toBe( 403 );
+			expect( ( await postForm( page, fields, 'wrong-nonce' ) ).status(), 'administrator, wrong nonce' ).toBe( 403 );
+
+			expect( stored(), 'nothing is stored' ).toBe( before );
 		} );
 	} );
 }
