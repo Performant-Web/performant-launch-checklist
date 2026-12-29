@@ -22,6 +22,10 @@ const NOTICE_TEXT = 'This site is asking search engines to stay away.';
 // The Dashboard loads slowly on the sandbox (its feeds can't reach the internet): see dashboard-notice.spec.ts.
 const SLOW_PAGE_MS = 30_000;
 const PICKER_FIELDS = [ 0, 1, 2, 3, 4 ].map( ( i ) => `perflaunch-page-${ i }` );
+// The focus-ring predicate, shared by the keyboard passes and the self-check: the focused element shows a
+// ring if it has an outline or a box-shadow. Kept as one expression string so both use the same code.
+const FOCUS_RING_VISIBLE = `( () => { const s = getComputedStyle( document.activeElement ); return ( s.outlineStyle !== 'none' && parseFloat( s.outlineWidth ) > 0 ) || s.boxShadow !== 'none'; } )()`;
+const NO_FOCUS_RING_CSS = ':focus { outline: none !important; box-shadow: none !important; }';
 
 type Violation = { id: string; impact: string | null; help: string; nodes: string[] };
 type Stop = { label: string; visible: boolean };
@@ -83,25 +87,23 @@ async function tabStops( page: Page, startAt: () => void, wanted: string[] ): Pr
 	const stops: Stop[] = [];
 	for ( let i = 0; i < 150 && stops.length < wanted.length; i++ ) {
 		await page.keyboard.press( 'Tab' );
-		const stop = await page.evaluate( () => {
+		const label = await page.evaluate( () => {
 			const el = document.activeElement as HTMLElement | null;
 			if ( ! el ) {
 				return null;
 			}
 			const form = el.closest( 'form' );
-			let label = ( el.textContent || '' ).trim() || el.id || ( el as HTMLInputElement ).value || '';
+			let text = ( el.textContent || '' ).trim() || el.id || ( el as HTMLInputElement ).value || '';
 			if ( el.id && el.id.startsWith( 'perflaunch-' ) ) {
-				label = el.id;
+				text = el.id;
 			}
 			if ( el.getAttribute( 'type' ) === 'submit' && form?.querySelector( 'input[name="perflaunch_pages[]"]' ) ) {
-				label = 'pages-save';
+				text = 'pages-save';
 			}
-			const style = getComputedStyle( el );
-			const visible = ( style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0 ) || style.boxShadow !== 'none';
-			return { label, visible };
+			return text;
 		} );
-		if ( stop && wanted.includes( stop.label ) && stops.at( -1 )?.label !== stop.label ) {
-			stops.push( stop );
+		if ( label && wanted.includes( label ) && stops.at( -1 )?.label !== label ) {
+			stops.push( { label, visible: await page.evaluate( FOCUS_RING_VISIBLE ) } );
 		}
 	}
 	return stops;
@@ -182,6 +184,19 @@ test.describe( 'Org pain suite: accessibility', () => {
 		for ( const stop of stops ) {
 			expect( stop.visible, `focus ring on ${ stop.label }` ).toBe( true );
 		}
+	} );
+
+	// Self-check for the predicate above: it must be true for a focused control with its ring, and false once
+	// the ring is removed. Otherwise the keyboard passes could pass while checking nothing.
+	test( 'focus-ring self-check: the predicate is true with the default ring and false once the ring is removed', async ( { page } ) => {
+		await page.goto( SCREEN_PATH );
+		const check = page.locator( '#perflaunch-visitor-check' );
+		await expect( check ).toBeVisible();
+		await check.focus();
+		expect( await page.evaluate( FOCUS_RING_VISIBLE ), 'default focus ring on Check' ).toBe( true );
+
+		await page.addStyleTag( { content: NO_FOCUS_RING_CSS } );
+		expect( await page.evaluate( FOCUS_RING_VISIBLE ), 'focus ring with outline and box-shadow removed' ).toBe( false );
 	} );
 
 	test.describe( 'Dashboard notice', () => {
