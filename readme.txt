@@ -1,4 +1,5 @@
 === Performant Launch Checklist ===
+Contributors: performantweb
 Tags: launch checklist, go live, pre-launch, noindex, site health
 Requires at least: 6.8
 Tested up to: 7.2
