@@ -1,4 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import type { Locator, Page } from '@playwright/test';
 import { testsCli, wpCli } from './utils/debug-log';
 
 // Org pain suite, admin-visual (QUALITY §2 visual layer, SPEC §12 "right-to-left"): screenshots of
@@ -10,6 +11,14 @@ import { testsCli, wpCli } from './utils/debug-log';
 const FIXTURE = 'plugins/performant-launch-checklist/tests/e2e/fixtures/rtl.php';
 const MU_PLUGIN = 'wp-content/mu-plugins/perflaunch-rtl.php';
 const SCREEN = { path: 'tools.php', query: 'page=performant-launch-checklist' };
+
+// Two parts of the page hold the versions of the stack the test runs on: the Copy diagnostics block
+// (WordPress, PHP, database, web server) and WordPress's footer ("Version 7.2"). The nightly runs
+// the suite on several setups (#150), so the baselines would match only the one they were made on.
+// Those two are masked; everything the plugin draws is still compared.
+function environmentMasks( page: Page ): Locator[] {
+	return [ page.locator( '#perflaunch-diagnostics' ), page.locator( '#footer-upgrade' ) ];
+}
 
 // Read an option's value from the site under test, with WP-CLI's trailing newline removed.
 function readOption( name: string ): string {
@@ -58,7 +67,7 @@ test.describe( 'Admin Screen, visual', () => {
 	test( 'the screen, left-to-right', async ( { admin, page } ) => {
 		await admin.visitAdminPage( SCREEN.path, SCREEN.query );
 		await expect( page.getByRole( 'heading', { level: 1, name: 'Launch Checklist' } ) ).toBeVisible();
-		await expect( page ).toHaveScreenshot( 'launch-checklist-ltr.png', { fullPage: true, animations: 'disabled' } );
+		await expect( page ).toHaveScreenshot( 'launch-checklist-ltr.png', { fullPage: true, animations: 'disabled', mask: environmentMasks( page ) } );
 	} );
 
 	test( 'the screen, right-to-left', async ( { admin, page } ) => {
@@ -66,6 +75,6 @@ test.describe( 'Admin Screen, visual', () => {
 		await admin.visitAdminPage( SCREEN.path, SCREEN.query );
 		await expect( page.locator( 'html' ) ).toHaveAttribute( 'dir', 'rtl' );
 		await expect( page.getByRole( 'heading', { level: 1, name: 'Launch Checklist' } ) ).toBeVisible();
-		await expect( page ).toHaveScreenshot( 'launch-checklist-rtl.png', { fullPage: true, animations: 'disabled' } );
+		await expect( page ).toHaveScreenshot( 'launch-checklist-rtl.png', { fullPage: true, animations: 'disabled', mask: environmentMasks( page ) } );
 	} );
 } );
