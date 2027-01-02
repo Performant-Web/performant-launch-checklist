@@ -105,7 +105,7 @@ class NoExtrasTest extends WP_UnitTestCase {
 		set_current_screen( 'front' );
 
 		// Boot again as a front-end request would: Plugin::boot() runs once per process, so reset its guard.
-		$booted = new \ReflectionProperty( Plugin::class, 'booted' );
+		$booted = perflaunch_accessible( new \ReflectionProperty( Plugin::class, 'booted' ) );
 		$booted->setValue( null, false );
 		Plugin::boot();
 
